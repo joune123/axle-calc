@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#1c4f80">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
@@ -13,9 +14,9 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans+KR:wght@400;500;700&display=swap">
 <style>
 /* 배치: 계근표처럼 한 단으로 쌓는다. 판정, 입체 그림, 위에서 본 그림(끌어서 옮기기), 화물, 바퀴별 표, 크기와 전복, 계산 방식, 계근 맞추기, 내 차량, 제원, 계산 방법 순서. */
-:root{--bg:#e9edf0;--surface:#ffffff;--ink:#11161b;--muted:#55606c;--line:#ccd4dc;--accent:#1c4f80;--ok:#1a7a44;--warn:#a86200;--over:#bd241b;--ok-bg:#dff2e6;--warn-bg:#fcecc9;--over-bg:#fbdfdc;--num:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;--body:"IBM Plex Sans KR","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e1114;--surface:#171b20;--ink:#eef1f4;--muted:#9aa5b1;--line:#2c343d;--accent:#7db4ea;--ok:#4cc584;--warn:#f0b04a;--over:#ff7a6e;--ok-bg:#12301f;--warn-bg:#3a2a0c;--over-bg:#3d1613;color-scheme:dark}}
-:root[data-theme="dark"]{--bg:#0e1114;--surface:#171b20;--ink:#eef1f4;--muted:#9aa5b1;--line:#2c343d;--accent:#7db4ea;--ok:#4cc584;--warn:#f0b04a;--over:#ff7a6e;--ok-bg:#12301f;--warn-bg:#3a2a0c;--over-bg:#3d1613;color-scheme:dark}
+:root{--bg:#e9edf0;--surface:#ffffff;--ink:#11161b;--muted:#55606c;--line:#ccd4dc;--accent:#1c4f80;--ok:#1a7a44;--warn:#a86200;--over:#bd241b;--ok-bg:#dff2e6;--warn-bg:#fcecc9;--over-bg:#fbdfdc;--tire:#11161b;--ground:#dfe5ea;color-scheme:light dark;--num:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;--body:"IBM Plex Sans KR","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e1114;--surface:#171b20;--ink:#eef1f4;--muted:#9aa5b1;--line:#2c343d;--accent:#7db4ea;--ok:#4cc584;--warn:#f0b04a;--over:#ff7a6e;--ok-bg:#12301f;--warn-bg:#3a2a0c;--over-bg:#3d1613;--tire:#06080a;--ground:#2b343d;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0e1114;--surface:#171b20;--ink:#eef1f4;--muted:#9aa5b1;--line:#2c343d;--accent:#7db4ea;--ok:#4cc584;--warn:#f0b04a;--over:#ff7a6e;--ok-bg:#12301f;--warn-bg:#3a2a0c;--over-bg:#3d1613;--tire:#06080a;--ground:#2b343d;color-scheme:dark}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:400 15px/1.55 var(--body)}
@@ -242,11 +243,11 @@ input,select,button,textarea{font:inherit;color:inherit}
 <style>
 .view svg{display:block;width:100%;height:auto;margin-top:8px}
 .p3{stroke:var(--surface);stroke-width:.6;stroke-linejoin:round}
-.g-ground{fill:var(--bg)}
+.g-ground{fill:var(--ground)}
 .c-cab,.c-frame{fill:var(--muted)}
-.c-deck{fill:var(--ink)}
+.c-deck{fill:var(--muted)}
 .c-cargo{fill:var(--accent)}
-.c-tire{fill:var(--ink)}
+.c-tire{fill:var(--tire)}
 .sh{fill:#000;opacity:.22}
 .hi{fill:#fff;opacity:.14}
 .q-ok{fill:var(--ok)}.q-warn{fill:var(--warn)}.q-over{fill:var(--over)}
