@@ -1,0 +1,32 @@
+{
+ "name": "축하중 계산기",
+ "short_name": "축하중",
+ "description": "차량과 짐을 넣으면 과적인지, 어느 축에 몇 톤이 걸리는지 계산합니다.",
+ "lang": "ko",
+ "start_url": "./",
+ "scope": "./",
+ "display": "standalone",
+ "orientation": "portrait",
+ "background_color": "#e9edf0",
+ "theme_color": "#1c4f80",
+ "icons": [
+  {
+   "src": "icon-192.png",
+   "sizes": "192x192",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "icon-maskable-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
+  }
+ ]
+}

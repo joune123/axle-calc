@@ -1,0 +1,2104 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1c4f80">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>축하중 계산기</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans+KR:wght@400;500;700&display=swap">
+<style>
+/* 배치: 계근표처럼 한 단으로 쌓는다. 판정, 입체 그림, 위에서 본 그림(끌어서 옮기기), 화물, 바퀴별 표, 크기와 전복, 계산 방식, 계근 맞추기, 내 차량, 제원, 계산 방법 순서. */
+:root{--bg:#e9edf0;--surface:#ffffff;--ink:#11161b;--muted:#55606c;--line:#ccd4dc;--accent:#1c4f80;--ok:#1a7a44;--warn:#a86200;--over:#bd241b;--ok-bg:#dff2e6;--warn-bg:#fcecc9;--over-bg:#fbdfdc;--num:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;--body:"IBM Plex Sans KR","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e1114;--surface:#171b20;--ink:#eef1f4;--muted:#9aa5b1;--line:#2c343d;--accent:#7db4ea;--ok:#4cc584;--warn:#f0b04a;--over:#ff7a6e;--ok-bg:#12301f;--warn-bg:#3a2a0c;--over-bg:#3d1613;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0e1114;--surface:#171b20;--ink:#eef1f4;--muted:#9aa5b1;--line:#2c343d;--accent:#7db4ea;--ok:#4cc584;--warn:#f0b04a;--over:#ff7a6e;--ok-bg:#12301f;--warn-bg:#3a2a0c;--over-bg:#3d1613;color-scheme:dark}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 15px/1.55 var(--body)}
+main{max-width:560px;margin:0 auto;padding:16px 16px 40px;display:flex;flex-direction:column;gap:14px}
+h1,h2,h3{margin:0;text-wrap:balance}
+h2{font-size:15px;font-weight:700}
+h3{font-size:13px;color:var(--muted)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px}
+/* 앱 화면: 아래 탭으로 화면을 나누고, 손가락으로 누르기 쉬운 크기로 */
+main{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+.off{display:none!important}
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:20;display:grid;grid-template-columns:repeat(5,1fr);max-width:560px;margin:0 auto;padding:4px 4px calc(4px + env(safe-area-inset-bottom));background:var(--surface);border-top:1px solid var(--line)}
+.tabs button{display:flex;flex-direction:column;align-items:center;gap:2px;min-height:52px;padding:6px 2px;border:0;border-radius:8px;background:none;color:var(--muted);font-size:11.5px;cursor:pointer}
+.tabs svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.tabs button[aria-selected="true"]{color:var(--accent);font-weight:700;background:var(--bg)}
+input,select,textarea{font-size:16px}
+.nudge{display:grid;grid-template-columns:62px minmax(0,1fr) 62px;gap:8px;align-items:center}
+.nudge button{min-height:44px;padding:0 2px;border:1px solid var(--line);border-radius:8px;background:var(--surface);font-size:13px;cursor:pointer}
+#bar{cursor:pointer}
+/* 결과와 근거는 출력물처럼: 각진 종이에 위쪽 굵은 선. 입력 칸은 둥근 패널 그대로 */
+.card.sheet{border-radius:2px;border-top:2px solid var(--ink)}
+.cap{margin:14px 0 0;font-size:12.5px;font-weight:700}
+.tb{display:grid;grid-template-columns:76px minmax(0,1fr);margin:10px 0 0;border:1px solid var(--ink);font-size:12.5px;line-height:1.45}
+.tb dt,.tb dd{margin:0;padding:5px 8px;border-top:1px solid var(--line)}
+.tb dt{background:var(--bg);color:var(--muted);border-right:1px solid var(--line)}
+.tb dt:first-of-type,.tb dd:first-of-type{border-top:0}
+.verd{margin:12px 0 0;padding:6px 10px;border-left:5px solid var(--ok);background:var(--bg);font-size:16px;font-weight:700}
+.verd[data-st="warn"]{border-left-color:var(--warn)}
+.verd[data-st="over"]{border-left-color:var(--over)}
+.ctab{margin-top:6px;font-size:12.5px}
+.cr{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1.15fr) minmax(0,.8fr) 40px 54px;gap:2px 5px;align-items:center;padding:6px 0;border-top:1px solid var(--line)}
+.cr b{font:600 12.5px var(--num);text-align:right}
+.cr span:first-child small{display:block;font-size:11px;color:var(--muted)}
+.cr.ch{border-top:2px solid var(--ink);font-size:11.5px;color:var(--muted)}
+.cr.ch span{text-align:right}
+.cr.ch span:first-child{text-align:left}
+.cr.ch span:last-child{text-align:center}
+.d-gnd{fill:none;stroke:var(--ink);stroke-width:1.2}
+.d-body{fill:var(--bg);stroke:var(--ink);stroke-width:.8}
+.d-wheel{fill:var(--surface);stroke:var(--ink);stroke-width:1.4}
+.d-lift{fill:none;stroke:var(--muted);stroke-width:1;stroke-dasharray:2 2}
+.d-cargo{fill:var(--accent);fill-opacity:.14;stroke:var(--accent);stroke-width:1.2}
+.d-dash{fill:none;stroke:var(--accent);stroke-width:1;stroke-dasharray:3 2}
+.d-load{fill:none;stroke:var(--accent);stroke-width:1.6;stroke-linejoin:round}
+.d-react{fill:none;stroke:var(--ink);stroke-width:1.4;stroke-linejoin:round}
+.d-pin{fill:var(--ink)}
+.d-dim{fill:none;stroke:var(--muted);stroke-width:.8}
+.d-txt{fill:var(--muted);font:500 8.5px var(--num)}
+.d-b{fill:var(--ink);font-weight:600;font-size:9.5px}
+#axle-rows .r{grid-template-columns:minmax(0,1.9fr) repeat(4,minmax(0,1fr)) 50px;font-size:12.5px}
+#axle-rows .r>span:first-child{white-space:nowrap}
+#axle-rows .r-g>span:first-child{white-space:normal}
+#axle-rows .r-g{color:var(--muted);font-size:12px}
+.basis ol{margin:10px 0 0;padding-left:20px;font-size:13px;line-height:1.6}
+.basis li+li{margin-top:5px}
+.num{font-family:var(--num);font-variant-numeric:tabular-nums}
+.hint{margin:8px 0 0;font-size:12.5px;color:var(--muted)}
+input,select,button,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+
+<style>
+.top h1{font-size:22px;font-weight:700;letter-spacing:-.01em}
+.top>p{margin:4px 0 12px;color:var(--muted)}
+.top label{display:block;font-size:13px;color:var(--muted);margin-bottom:4px}
+.top label[for="preset"]{font-size:15px;font-weight:700;color:var(--ink)}
+.top select{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
+.top .sample{margin:8px 0 0;font-size:12.5px}
+.tag{display:inline-block;margin-right:6px;padding:1px 7px;border:1px solid var(--muted);border-radius:99px;font-size:11.5px;color:var(--muted)}
+.top label.second{margin-top:10px}
+.prov{margin-top:8px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--surface);font-size:12.5px;color:var(--muted)}
+.prov p{margin:0}
+.prov p+p{margin-top:5px}
+.prov b{color:var(--ink)}
+.prov a{color:var(--accent)}
+.prov .pw,.prov .pw b{color:var(--over)}
+</style>
+<header class="top">
+  <h1>축하중 계산기</h1>
+  <button type="button" id="install" class="btn primary" hidden>앱으로 설치 (홈 화면에 아이콘 만들기)</button>
+  <p id="install-hint" class="hint" hidden>크롬 오른쪽 위 점 세 개 메뉴에서 "앱 설치"나 "홈 화면에 추가"를 누르면 주소창 없이 앱처럼 열립니다.</p>
+  <p>차량을 고르고 짐을 넣으면 과적인지, 어느 바퀴에 몇 톤이 걸리는지 그래프로 바로 보여 줍니다.</p>
+  <label for="preset">1. 차량 고르기</label>
+  <select id="preset">
+    <optgroup label="트랙터 + 트레일러">
+      <option value="flat3">평판 트레일러 3축</option>
+      <option value="low3">로우베드 3축 + 굴착기</option>
+      <option value="cont3">컨테이너 샤시 3축 (40피트)</option>
+      <option value="tank3">탱크로리 3축</option>
+      <option value="dump3">덤프 트레일러 3축</option>
+      <option value="wing3">윙바디 트레일러 3축</option>
+    </optgroup>
+    <optgroup label="카고트럭">
+      <option value="cargo5">카고 5축 (앞 2축, 뒤 3축)</option>
+      <option value="cargo3">카고 3축 (앞 1축, 뒤 2축)</option>
+      <option value="self5">셀프로더 5축 + 굴착기</option>
+      <option value="full">카고 3축 + 풀트레일러 3축</option>
+    </optgroup>
+    <optgroup label="내 차량" id="opt-my"></optgroup>
+  </select>
+  <label for="brand" class="second">브랜드 (견인차, 트럭)</label>
+  <select id="brand"></select>
+  <div id="brand-note" class="prov" hidden></div>
+  <p class="sample"><span class="tag">예시 제원</span>브랜드 제원을 고르면 제조사 자료에 있는 값이 들어가고, 어떤 값이 자료에서 왔고 어떤 값이 가정인지 표시됩니다. 트레일러, 타이어, 장비 수치는 대표적인 값이니 실제 차의 제원표와 계근값으로 바꿔야 믿을 수 있습니다.</p>
+  <button type="button" class="btn primary" data-go="load">다음: 짐 넣기</button>
+</header>
+
+<style>
+.bar{position:sticky;top:8px;z-index:5;display:flex;align-items:center;gap:8px;padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);box-shadow:0 2px 10px rgba(0,0,0,.14);font-size:13.5px}
+.bar .dot{flex:none;width:11px;height:11px;border-radius:50%;background:var(--muted)}
+.bar b{flex:1;min-width:0}
+.bar .num{color:var(--muted);white-space:nowrap;font-size:12.5px}
+.bar[data-st="ok"]{background:var(--ok-bg);border-color:var(--ok)}
+.bar[data-st="warn"]{background:var(--warn-bg);border-color:var(--warn)}
+.bar[data-st="over"]{background:var(--over-bg);border-color:var(--over)}
+.bar[data-st="ok"] .dot{background:var(--ok)}
+.bar[data-st="warn"] .dot{background:var(--warn)}
+.bar[data-st="over"] .dot{background:var(--over)}
+</style>
+<div class="bar" id="bar" data-st=""><span class="dot"></span><b id="bar-head">계산 중</b><span id="bar-nums" class="num"></span></div>
+
+<style>
+.row-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.btn{padding:9px 14px;border:1px solid var(--line);border-radius:8px;background:var(--surface);cursor:pointer}
+.btn:disabled{opacity:.45;cursor:default}
+.btn.primary{width:100%;margin-top:12px;border-color:var(--accent);background:var(--accent);color:var(--surface);font-weight:700}
+.btn.link{padding:4px 8px;border:0;color:var(--over);text-decoration:underline;background:none}
+.cargo{margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+.c-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-height:30px;margin-bottom:8px}
+.c-head b{margin-right:auto}
+.c-head select{padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);font-size:13.5px}
+.c-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:13px}
+.cell{display:flex;flex-direction:column;gap:3px;min-width:0;color:var(--muted)}
+.inp{display:flex;align-items:center;min-width:0;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+.inp input{width:100%;min-width:0;padding:8px 6px 8px 10px;border:0;background:transparent;text-align:right;font-family:var(--num)}
+.inp i{padding-right:10px;font-style:normal;font-size:13px;color:var(--muted)}
+.c-info{margin:8px 0 0;font-size:12.5px;color:var(--muted)}
+.pos{display:block;margin-top:10px;font-size:13.5px}
+.chk{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:13.5px}
+.chk input{width:18px;height:18px;accent-color:var(--accent)}
+.cargo input[type=range]{width:100%;height:34px;margin:0;accent-color:var(--accent)}
+.eq-l{display:block;margin-top:12px;font-size:13px;color:var(--muted)}
+.eq-s{width:100%;margin-top:4px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
+.c-info a{color:var(--accent)}
+</style>
+<section class="card">
+  <div class="row-head"><h2>2. 짐 넣기</h2><button type="button" id="add-cargo" class="btn">화물 추가</button></div>
+  <label for="equip" class="eq-l">장비 목록에서 골라 넣기</label>
+  <select id="equip" class="eq-s"><option value="">장비 선택</option></select>
+  <p class="hint">장비 무게와 전장, 전폭, 전고는 디벨론 제품 페이지 값입니다. 바닥에 닿는 길이, 붐이 나온 길이, 무게중심 위치는 가정이니 실제 장비에 맞게 고치세요. 괄호 안의 017, 030, 02, 06, 08, 텐은 현장에서 부르는 급입니다.</p>
+  <div id="cargo-list"></div>
+  <button type="button" id="optimize" class="btn primary">가장 좋은 위치 찾기</button>
+  <p id="opt-msg" class="hint" aria-live="polite"></p>
+  <button type="button" class="btn primary" data-go="res">결과 보기</button>
+</section>
+
+<style>
+.issues{margin:8px 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px}
+.issues li{position:relative;padding-left:18px}
+.issues li::before{content:"";position:absolute;left:0;top:.55em;width:9px;height:9px;border-radius:50%;background:var(--ok)}
+.issues .i-warn::before{background:var(--warn)}
+.issues .i-over::before{background:var(--over)}
+.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+.metric{min-width:0;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+.metric span{display:block;font-size:12px;color:var(--muted)}
+.metric b{font:600 17px/1.3 var(--num);font-variant-numeric:tabular-nums}
+.metric small{font-size:11.5px;color:var(--muted);white-space:nowrap}
+.metric[data-st="warn"] b{color:var(--warn)}
+.metric[data-st="over"] b{color:var(--over)}
+</style>
+<section class="card sheet">
+  <h2>3. 결과</h2>
+  <dl class="tb" id="tb"></dl>
+  <p class="verd" id="verd" aria-live="polite"></p>
+  <ul id="issues" class="issues" aria-live="polite"></ul>
+  <p class="cap">표 1. 검토 결과</p>
+  <div id="chk" class="ctab"></div>
+  <p class="hint">기준은 도로법 제77조와 같은 법 시행령 제79조의 운행 제한 값입니다. 축하중과 총중량은 단속에서 측정 오차를 감안해 10%까지 허용합니다. 넘어짐은 법 기준이 아닌 참고 값입니다.</p>
+</section>
+
+<style>
+.charts{position:relative}
+.charts svg{display:block;width:100%;height:auto;margin-top:6px;touch-action:pan-y}
+.charts h3{margin-top:16px;color:var(--ink)}
+.charts h3:first-of-type{margin-top:10px}
+.g-grid{stroke:var(--line);stroke-width:1}
+.g-tick{fill:var(--muted);font:500 9.5px var(--num)}
+.g-name{fill:var(--ink);font:500 11px var(--body)}
+.g-sub{fill:var(--muted);font:500 9.5px var(--num)}
+.g-val{fill:var(--ink);font:600 10.5px var(--num);paint-order:stroke;stroke:var(--surface);stroke-width:3px;stroke-linejoin:round}
+.g-st{fill:var(--muted);font:500 10px var(--body)}
+.g-ref{fill:none;stroke:var(--ink);stroke-width:1.2;stroke-dasharray:4 3}
+.g-reft{fill:var(--ink);font:700 10px var(--body);paint-order:stroke;stroke:var(--surface);stroke-width:3px;stroke-linejoin:round}
+.g-ic{fill:none;stroke:var(--surface);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.g-hit{fill:var(--ink);fill-opacity:0;outline-offset:-2px}
+.g-hit:hover,.g-hit:focus-visible{fill-opacity:.06}
+.g-line{fill:none;stroke:var(--accent);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.g-okband{fill:var(--ok);fill-opacity:.13}
+.g-dot{fill:var(--accent);stroke:var(--surface);stroke-width:2}
+.g-cross{fill:none;stroke:var(--muted);stroke-width:1}
+.tip{position:absolute;z-index:6;pointer-events:none;max-width:250px;padding:6px 9px;border:1px solid var(--line);border-radius:8px;background:var(--surface);box-shadow:0 2px 10px rgba(0,0,0,.18);font-size:12.5px;color:var(--muted)}
+.tip b{color:var(--ink);font-weight:700}
+</style>
+<section class="card sheet charts" id="charts">
+  <h2>결과 그림</h2>
+  <h3>그림 1. 하중도</h3>
+  <svg id="g-fbd" viewBox="0 0 360 220" role="img" aria-label="옆에서 본 하중도. 짐의 무게와 위치, 축마다 걸리는 하중, 축 사이 거리"></svg>
+  <p class="hint" id="g-fbd-note"></p>
+  <h3>그림 2. 축마다 걸리는 무게</h3>
+  <svg id="g-axle" viewBox="0 0 360 200" role="img" aria-label="축마다 걸리는 무게 막대그래프. 같은 값이 아래 바퀴별 하중 표에 있습니다."></svg>
+  <h3>그림 3. 한도를 얼마나 쓰고 있나</h3>
+  <svg id="g-use" viewBox="0 0 360 260" role="img" aria-label="총중량, 축하중, 타이어, 크기, 넘어짐 한도 사용률 막대그래프"></svg>
+  <h3 id="g-pos-t">그림 4. 짐을 앞뒤로 옮기면</h3>
+  <svg id="g-pos" viewBox="0 0 360 180" role="img" tabindex="0" aria-label="짐 위치에 따른 가장 무거운 축의 하중. 좌우 화살표로 값을 읽을 수 있습니다."></svg>
+  <p id="g-pos-note" class="hint" aria-live="polite"></p>
+  <p class="hint">막대나 곡선을 누르면 자세한 값이 나옵니다. 점선은 한도입니다.</p>
+  <div id="tip" class="tip" hidden></div>
+</section>
+
+<style>
+.view svg{display:block;width:100%;height:auto;margin-top:8px}
+.p3{stroke:var(--surface);stroke-width:.6;stroke-linejoin:round}
+.g-ground{fill:var(--bg)}
+.c-cab,.c-frame{fill:var(--muted)}
+.c-deck{fill:var(--ink)}
+.c-cargo{fill:var(--accent)}
+.c-tire{fill:var(--ink)}
+.sh{fill:#000;opacity:.22}
+.hi{fill:#fff;opacity:.14}
+.q-ok{fill:var(--ok)}.q-warn{fill:var(--warn)}.q-over{fill:var(--over)}
+.yaw{display:flex;align-items:center;gap:10px;margin-top:6px;font-size:13px;color:var(--muted)}
+.yaw input{flex:1;height:30px;margin:0;accent-color:var(--accent)}
+</style>
+<section class="card sheet view">
+  <h2>그림 5. 입체도</h2>
+  <svg id="view3d" viewBox="0 0 360 230" role="img" aria-label="차량과 화물의 입체 그림"></svg>
+  <div class="yaw"><label for="yaw">돌려 보기</label><input id="yaw" type="range" min="0" max="360" step="5" value="325"></div>
+  <p class="hint">바퀴 가운데 색이 그 바퀴의 상태입니다. 초록은 기준 이내, 주황은 허용오차, 빨강은 초과입니다. 적재함 바닥 색은 그 자리의 프레임이 받는 힘입니다. 붉을수록 많이 받는 곳이고, 예시 단면으로 계산한 참고용입니다.</p>
+</section>
+
+<style>
+.t-cab{fill:var(--muted);opacity:.5}
+.t-deck{fill:var(--bg);stroke:var(--ink);stroke-width:1.2}
+.t-aux{stroke-dasharray:3 3}
+.t-pin{fill:var(--ink)}
+.t-wheel{stroke:var(--surface);stroke-width:.8}
+.t-load{font:600 12px var(--num)}
+.t-sum{font:600 11px var(--num)}
+.t-ax,.t-side{fill:var(--muted);font:500 10.5px var(--body)}
+.t-cargo{fill:var(--accent);fill-opacity:.82;stroke:var(--accent);stroke-width:1.5;touch-action:none;cursor:grab}
+.t-cargo-n{fill:var(--surface);font:700 13px var(--body);text-anchor:middle;pointer-events:none}
+.t-cg{fill:none;stroke:var(--surface);stroke-width:1.6;pointer-events:none}
+.t-eq{fill:var(--accent);fill-opacity:.38;stroke:var(--accent);stroke-width:1;pointer-events:none}
+.t-trk{fill:var(--ink);fill-opacity:.55;pointer-events:none}
+</style>
+<section class="card sheet view">
+  <h2>그림 6. 평면도 (짐을 끌어서 옮기기)</h2>
+  <p class="hint">파란 화물을 손가락이나 마우스로 끌어서 옮기세요. 바퀴 옆 숫자는 그 바퀴 쪽에 걸리는 하중(t)이고, 맨 왼쪽은 축 합계입니다. 장비는 바닥에 닿는 부분을 끌면 되고, 동그라미가 무게중심입니다.</p>
+  <svg id="top" viewBox="0 0 360 600" role="img" aria-label="위에서 본 차량, 화물 위치, 바퀴별 하중"></svg>
+</section>
+
+<style>
+.rows{display:flex;flex-direction:column;margin-top:6px}
+.r{display:grid;grid-template-columns:minmax(0,1.5fr) repeat(3,minmax(0,1fr)) 60px;gap:2px 6px;align-items:center;padding:7px 0;border-top:1px solid var(--line);font-size:13.5px}
+.r b{text-align:right;font-weight:600}
+.r-h{border-top:0;padding-top:0;font-size:12px;color:var(--muted)}
+.r-h span{text-align:right}
+.r-h span:first-child{text-align:left}
+.r small{grid-column:1/-1;font-size:12px;color:var(--muted)}
+.r-total{border-top:2px solid var(--ink);font-weight:700}
+.x-warn{color:var(--warn)}.x-over{color:var(--over)}
+.r small.x-over{color:var(--over);font-weight:700}
+.pill{padding:2px 0;border-radius:99px;font-style:normal;font-size:12px;font-weight:700;text-align:center}
+.p-ok{background:var(--ok-bg);color:var(--ok)}
+.p-warn{background:var(--warn-bg);color:var(--warn)}
+.p-over{background:var(--over-bg);color:var(--over)}
+</style>
+<details class="card sheet" open>
+  <summary>표 2. 축별 하중</summary>
+  <div id="axle-rows" class="rows"></div>
+  <p class="hint">단위는 t입니다. 공차는 빈 차일 때의 하중, 화물은 짐 때문에 늘어난 하중, 여유는 기준 10 t에서 합계를 뺀 값입니다. 계근대는 보통 축 그룹 단위로 재므로 그룹 합계를 같이 적었습니다.</p>
+</details>
+
+<details class="card sheet basis" id="basis">
+  <summary>계산 근거 (숫자를 넣은 식)</summary>
+  <p class="hint" id="basis-note"></p>
+  <ol id="basis-list"></ol>
+</details>
+
+<details class="card sheet">
+  <summary>크기 제한 자세히</summary>
+  <div class="metrics">
+    <div class="metric" id="dx-width"><span>폭</span><b id="d-width">0</b> <small>/ 2.5 m</small></div>
+    <div class="metric" id="dx-height"><span>높이</span><b id="d-height">0</b> <small>/ 4.0 m</small></div>
+    <div class="metric" id="dx-length"><span>길이</span><b id="d-length">0</b> <small>/ 16.7 m</small></div>
+  </div>
+  <p class="hint">높이는 적재함 높이에 화물 높이를 더한 값입니다. 운전실 높이는 포함하지 않습니다. 장비의 전고는 제조사 표기값이라 붐을 접은 자세에 따라 달라질 수 있습니다. 제한을 넘는 장비는 제한차량 운행허가 대상입니다.</p>
+</details>
+
+<details class="card sheet">
+  <summary>전복 안정성 자세히</summary>
+  <div class="metrics">
+    <div class="metric" id="rx-srt"><span>정적 전복 한계</span><b id="r-srt">0</b> <small>g</small></div>
+    <div class="metric"><span>버티는 기울기</span><b id="r-ang">0</b> <small>도</small></div>
+    <div class="metric"><span>무게중심 높이</span><b id="r-h">0</b> <small>m</small></div>
+  </div>
+  <p class="hint">차를 딱딱한 한 덩어리로 보고 구한 값이라 실제보다 높게 나옵니다. 서스펜션과 타이어가 눌리면 더 일찍 넘어갑니다. 해외에서 대형차에 흔히 쓰는 참고 기준은 0.35 g이고, 국내 법 기준은 아닙니다. 풀트레일러는 트럭과 트레일러 중 낮은 쪽을 보여 줍니다.</p>
+</details>
+
+<style>
+.f-t{fill:var(--ink);font:700 11.5px var(--body)}
+.f-n{fill:var(--muted);font:500 10px var(--body)}
+.f-v{fill:var(--ink);font:600 9.5px var(--num)}
+.f-b{font-size:10.5px}
+.f-cargo{fill:var(--accent);fill-opacity:.82}
+.f-cn{fill:var(--surface);font:700 10.5px var(--num);text-anchor:middle}
+.f-arrow{fill:none;stroke:var(--accent);stroke-width:2}
+.f-beam{fill:none;stroke:var(--ink);stroke-width:1}
+.f-mesh{stroke:var(--surface);stroke-width:.5;opacity:.75}
+.f-sup,.f-pin{fill:var(--ink)}
+.f-lift{fill:none;stroke:var(--muted);stroke-width:1}
+.f-bmd{fill:var(--muted);fill-opacity:.25;stroke:var(--ink);stroke-width:1.2;stroke-linejoin:round}
+.f-base{fill:none;stroke:var(--muted);stroke-width:.8}
+.f-dash{stroke-dasharray:3 3}
+.f-dot{fill:var(--ink)}
+.f-def{fill:none;stroke:var(--accent);stroke-width:1.8;stroke-linejoin:round}
+.frame details{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}
+.frame details summary{font-weight:700;font-size:13.5px;cursor:pointer}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px}
+.seg button{padding:9px 4px;border:1px solid var(--line);border-radius:8px;background:var(--bg);cursor:pointer;font-size:13px;line-height:1.35}
+.seg button[aria-pressed="true"]{border-color:var(--accent);background:var(--accent);color:var(--surface);font-weight:700}
+</style>
+<details class="card sheet view frame" id="expert">
+  <summary>전문가용: 서스펜션 방식과 프레임 구조해석</summary>
+  <h3 class="sub">축들이 짐을 나눠 받는 방식</h3>
+  <div class="seg" role="group" aria-label="축들이 짐을 나눠 받는 방식">
+    <button type="button" id="m-equal" aria-pressed="true">나눠 받음<br>에어, 이퀄라이저</button>
+    <button type="button" id="m-fem" aria-pressed="false">축마다 따로<br>독립 판스프링</button>
+  </div>
+  <p id="m-desc" class="hint"></p>
+  <h3 class="sub">프레임 구조해석</h3>
+  <div class="metrics">
+    <div class="metric"><span>최대 굽힘모멘트</span><b id="f-m">0</b> <small>t·m</small></div>
+    <div class="metric" id="fx-s"><span>최대 응력</span><b id="f-s">0</b> <small id="f-fy">MPa</small></div>
+    <div class="metric" id="fx-sf"><span>안전율</span><b id="f-sf">0</b> <small>충격 포함</small></div>
+  </div>
+  <svg id="fem" viewBox="0 0 360 240" role="img" aria-label="프레임의 응력, 굽힘모멘트, 처짐 그림"></svg>
+  <p id="f-note" class="hint" aria-live="polite"></p>
+  <p id="f-how" class="hint"></p>
+  <p class="hint"><span class="tag">예시 단면</span>화물 때문에 생기는 굽힘만 봅니다. 받침 아래 숫자는 화물로 늘어난 하중(t)이고 동그라미는 킹핀입니다. 단면 값이 예시라서 이 결과는 결과 판정에 넣지 않았습니다. 그 차의 주보 치수로 바꿔야 의미가 있습니다.</p>
+  <details>
+    <summary>프레임 단면 수정</summary>
+    <div id="sec-fields" class="fields"></div>
+    <p id="sec-out" class="hint num"></p>
+    <p class="hint">주보는 차 길이 방향으로 놓인 큰 보입니다. 가장 낮은 곳의 치수를 넣으면 안전한 쪽으로 계산됩니다. 풀트레일러는 트럭과 트레일러에 같은 단면을 씁니다. 세미트레일러의 트랙터 프레임은 대표 강성만 넣고 응력은 보지 않습니다.</p>
+  </details>
+</details>
+
+<style>
+details.card>summary{font-weight:700;cursor:pointer}
+.fields{display:grid;grid-template-columns:minmax(0,1fr) 116px;gap:8px 10px;align-items:center;margin-top:12px;font-size:13.5px}
+.fields h3{grid-column:1/-1;margin-top:8px}
+.shares{display:flex;gap:4px;justify-content:flex-end}
+.shares input{width:100%;min-width:0;padding:8px 4px;border:1px solid var(--line);border-radius:8px;background:var(--bg);text-align:center;font-family:var(--num)}
+.sub{margin:14px 0 0}
+.wide{width:100%;margin-top:10px}
+.save-row{display:flex;gap:8px;margin-top:10px}
+.save-row input{flex:1;min-width:0;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+.saved{margin:10px 0 0;padding:0;list-style:none}
+.saved li{display:flex;align-items:center;gap:6px;padding:6px 0;border-top:1px solid var(--line);font-size:13.5px}
+.saved li span{flex:1;min-width:0;overflow-wrap:anywhere}
+.saved .btn{padding:6px 10px;font-size:13px}
+#xfer{width:100%;margin-top:10px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);font:500 12px/1.4 var(--num);resize:vertical}
+</style>
+<details class="card" id="cal">
+  <summary>계근값으로 맞추기</summary>
+  <h3 class="sub">1. 빈 차 계근값으로 제원 맞추기</h3>
+  <p class="hint">가변축을 모두 내리고 빈 차로 잰 값을 넣으세요. 세미트레일러는 지금 적힌 트레일러 공차중량을 기준으로 공차 하중과 무게중심을 거꾸로 계산합니다.</p>
+  <div id="cal-empty" class="fields"></div>
+  <button type="button" id="cal-apply" class="btn wide">빈 차 값으로 제원 맞추기</button>
+  <p id="cal-msg" class="hint" aria-live="polite"></p>
+  <h3 class="sub">2. 짐 실은 계근값과 비교</h3>
+  <p class="hint">실은 상태로 잰 값을 넣으면 계산값과 얼마나 다른지 보여 줍니다. 제원은 바꾸지 않습니다.</p>
+  <div id="cal-loaded" class="fields"></div>
+  <div id="cal-diff" class="rows"></div>
+</details>
+
+<details class="card" id="garage">
+  <summary>내 차량 저장</summary>
+  <p class="hint">지금 제원과 화물을 이름을 붙여 이 기기에 저장합니다. 브라우저 기록을 지우면 사라질 수 있으니 아래 내보내기 글을 따로 보관하세요.</p>
+  <div class="save-row"><input id="save-name" type="text" maxlength="40" placeholder="예: 로우베드 3축 12가3456" aria-label="저장할 이름"><button type="button" id="save-btn" class="btn">저장</button></div>
+  <ul id="saved-list" class="saved"></ul>
+  <p id="save-msg" class="hint" aria-live="polite"></p>
+  <h3 class="sub">다른 기기로 옮기기</h3>
+  <textarea id="xfer" rows="3" aria-label="내보내기 글" placeholder="내보내기 글 만들기를 누르면 여기에 글이 생깁니다. 다른 기기에서는 그 글을 여기에 붙여 넣고 가져오기를 누르세요."></textarea>
+  <div class="save-row"><button type="button" id="export-btn" class="btn">내보내기 글 만들기</button><button type="button" id="copy-btn" class="btn">복사</button><button type="button" id="import-btn" class="btn">가져오기</button></div>
+</details>
+
+<details class="card" id="specs">
+  <summary>차량 제원 수정</summary>
+  <p class="hint">자동차등록증, 제원표, 계근표의 값으로 바꾸세요. 타이어 허용하중은 타이어 옆면의 하중지수로 확인합니다. 분담 비중은 같은 그룹 안에서 축끼리 나누는 비율이고, 0이면 올린 축입니다.</p>
+  <div id="spec-fields" class="fields"></div>
+</details>
+
+<style>
+.method ul{margin:8px 0 0;padding-left:18px;color:var(--muted);font-size:13.5px}
+.method li+li{margin-top:6px}
+.method a{color:var(--accent)}
+</style>
+<details class="card sheet method">
+  <summary>계산 방법과 한계</summary>
+  <ul>
+    <li>기본 계산은 같은 그룹의 축들이 짐을 나눠 받는다고 보고 힘과 모멘트의 평형으로 푸는 정역학 계산입니다. 에어 서스펜션이나 이퀄라이저가 있는 대부분의 차에 맞습니다. 전문가용에서 "축마다 따로"를 고르면 차대를 휘는 보로, 축을 따로 움직이는 스프링으로 보고 유한요소법으로 풉니다. 모두 평지에 서 있는 차 기준입니다.</li>
+    <li>구조해석은 오일러-베르누이 보 요소(절점마다 처짐과 기울기)를 씁니다. 절점은 프레임 끝, 축, 킹핀에 두고 25 cm 이하로 나눕니다. 단순보, 2경간 연속보, 내민보, 탄성지반 위의 보의 교과서 해와 맞는지 확인했습니다.</li>
+    <li>구조해석이 보지 않는 것: 프레임의 비틀림, 가로보, 용접과 볼트 이음, 구멍 둘레에 몰리는 응력, 피로, 길이에 따라 달라지는 단면, 차체 자기 무게로 생기는 응력. 이런 것은 그 차의 도면으로 하는 3차원 해석의 영역입니다. 탱크로리와 덤프처럼 탱크나 적재함이 스스로 버티는 차에는 맞지 않습니다.</li>
+    <li>세미트레일러는 킹핀과 트레일러 축으로, 카고와 풀트레일러는 앞축 그룹과 뒤축 그룹으로 받친다고 봅니다. 풀트레일러의 견인봉은 위아래 힘을 전하지 않는다고 봅니다.</li>
+    <li>기본 계산의 축하중은 장비가 바닥에 닿는 넓이 대신 무게와 무게중심 위치만 씁니다. 적재함이 휘지 않는다고 보기 때문입니다. "축마다 따로" 방식과 프레임 그림은 닿는 길이도 씁니다. 장비 목록의 무게중심은 바닥에 닿는 부분의 가운데로 잡았고, 붐과 버킷의 자세에 따라 앞으로 옮겨질 수 있습니다.</li>
+    <li>좌우 분배, 축 그룹 안의 분배, 스프링 강성은 모두 가정입니다. 전문가용 칸의 설명을 확인하세요.</li>
+    <li>브랜드 제원은 제조사가 공개한 자료에서 옮긴 값입니다. 공차 축중까지 공개한 곳은 볼보뿐이었고, 현대, 타타대우, 스카니아, 만, 벤츠는 치수 위주로만 찾았습니다. 커플러 위치는 어느 자료에도 없어 가정했습니다. 같은 모델도 사양에 따라 무게가 다르니 그 차의 제원표가 가장 정확합니다.</li>
+    <li>기준은 도로법 제77조와 같은 법 시행령 제79조의 운행 제한입니다. 축하중 10 t, 총중량 40 t, 폭 2.5 m, 높이 4.0 m, 길이 16.7 m이고, 축하중과 총중량은 측정 오차를 감안해 10%까지 허용합니다. <a href="https://www.molit.go.kr/USR/policyData/m_34681/dtl.jsp?id=3951">국토교통부 운행제한 단속 기준</a></li>
+    <li>전복 참고 기준 0.35 g은 뉴질랜드 교통청이 대형차에 요구하는 값입니다. <a href="https://nzta.govt.nz/vehicles/vehicle-types/vehicle-classes-and-standards/vehicle-dimensions-and-mass/static-roll-thresholds">NZTA 정적 전복 한계 안내</a></li>
+    <li>"짐을 앞뒤로 옮기면" 그래프는 다른 짐을 그대로 둔 채 가장 무거운 짐 하나만 옮겨 본 것이고, 통과 구간은 축하중 10 t와 타이어 허용하중만 본 것입니다.</li>
+    <li>참고용입니다. 실제 계근 값과 맞춰 본 도구가 아니며, 단속은 계근 값으로 판단합니다. 유압 모듈 트레일러, 주행 중 흔들림, 결박 강도는 다루지 않습니다.</li>
+  </ul>
+</details>
+
+</main>
+<nav class="tabs" id="tabs" aria-label="화면 고르기">
+  <button type="button" data-tab="car" aria-selected="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 16V7h11v9M13 10h4l4 3v3h-8M6.5 18.6a1.8 1.8 0 1 0 0-3.6 1.8 1.8 0 0 0 0 3.6zM17 18.6a1.8 1.8 0 1 0 0-3.6 1.8 1.8 0 0 0 0 3.6z"/></svg>차량</button>
+  <button type="button" data-tab="load" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8l9-5 9 5v8l-9 5-9-5zM3 8l9 5 9-5M12 13v8"/></svg>짐</button>
+  <button type="button" data-tab="res" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>결과</button>
+  <button type="button" data-tab="fig" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V10M11 20V4M17 20v-7M22 20H2"/></svg>그림</button>
+  <button type="button" data-tab="more" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg>더보기</button>
+</nav>
+<script>
+//<calc>
+const LIMIT={axle:10,gross:40,tol:1.1,width:2.5,height:4.0,length:16.7,srt:0.35,srtWarn:0.45};
+const GAPS={F:1.9,R:1.35,T:1.31,P:1.31,Q:1.31};
+function statusOf(v,lim){return v<=lim+1e-9?'ok':(v<=lim*LIMIT.tol+1e-9?'warn':'over');}
+function spread(center,n,gap){const a=[];for(let i=0;i<n;i++)a.push(center+(i-(n-1)/2)*gap);return a;}
+// 축별 분담 비중. 0이면 올린 축. 전부 0이면 모두 1로 본다
+function shOf(v,id,n){
+  const a=(v.sh&&v.sh[id])||[],o=[];
+  for(let i=0;i<n;i++){const x=a[i]==null?1:+a[i];o.push(isFinite(x)&&x>=0?x:1);}
+  if(!o.some(x=>x>0))o.fill(1);
+  return o;
+}
+// 축 그룹. body는 차체: A 트랙터나 트럭, B 세미트레일러, C 풀트레일러. xe는 분담 비중으로 정해지는 받침 위치
+function groupsOf(v){
+  const k=v.kind,A=k==='semi'?'트랙터 ':k==='full'?'트럭 ':'',g=[];
+  g.push({id:'F',body:'A',label:A+'앞축',pre:A,first:1,n:v.nf,x:0,track:v.tf,tires:v.kf,rating:v.rf,ks:v.sF});
+  g.push({id:'R',body:'A',label:A+'뒤축',pre:A,first:v.nf+1,n:v.nr,x:v.WB,track:v.tr,tires:v.kr,rating:v.rr,ks:v.sR});
+  if(k==='semi')g.push({id:'T',body:'B',label:'트레일러 축',pre:'트레일러 ',first:1,n:v.nt,x:v.WB-v.e+v.L,track:v.tt,tires:v.kt,rating:v.rt,ks:v.sT});
+  if(k==='full'){
+    const xP=v.b+v.D+v.gap-v.b2;
+    g.push({id:'P',body:'C',label:'트레일러 앞축',pre:'트레일러 ',first:1,n:v.n1,x:xP,track:v.t2,tires:v.k2,rating:v.r2,ks:v.sP});
+    g.push({id:'Q',body:'C',label:'트레일러 뒤축',pre:'트레일러 ',first:v.n1+1,n:v.n2,x:xP+v.WB2,track:v.t2,tires:v.k2,rating:v.r2,ks:v.sQ});
+  }
+  for(const q of g){
+    q.sh=shOf(v,q.id,q.n);q.xs=spread(q.x,q.n,GAPS[q.id]);
+    let s=0,m=0;
+    q.sh.forEach((w,i)=>{s+=w;m+=w*q.xs[i];});
+    q.ssum=s;q.xe=m/s;q.V=0;q.M=0;
+  }
+  return g;
+}
+function decksOf(v){
+  if(v.kind==='semi')return[{x0:v.WB-v.e+v.s,D:v.D,dh:v.dh,body:'B'}];
+  const d=[{x0:v.b,D:v.D,dh:v.dh,body:'A'}];
+  if(v.kind==='full')d.push({x0:v.b+v.D+v.gap,D:v.D2,dh:v.dh2,body:'C'});
+  return d;
+}
+function wOf(c){return c.kind==='wheel'?c.fa+c.ra:c.w;}
+// 화물 무게중심: 화물 앞끝에서 길이의 몇 할 지점인가. 바퀴식 장비는 앞뒤 축 무게로 역산한다
+function cgOf(c){
+  let g=0.5;
+  if(c.kind==='track')g=c.cg;
+  else if(c.kind==='wheel')g=(c.fo+c.wb*c.ra/Math.max(1e-9,c.fa+c.ra))/Math.max(1e-9,c.len);
+  g=Math.min(1,Math.max(0,g));
+  return c.flip?1-g:g;
+}
+function solve(A,b){
+  const n=b.length;A=A.map(r=>r.slice());b=b.slice();
+  for(let i=0;i<n;i++){
+    let p=i;
+    for(let r=i+1;r<n;r++)if(Math.abs(A[r][i])>Math.abs(A[p][i]))p=r;
+    if(Math.abs(A[p][i])<1e-9)return null;
+    [A[i],A[p]]=[A[p],A[i]];[b[i],b[p]]=[b[p],b[i]];
+    for(let r=i+1;r<n;r++){const f=A[r][i]/A[i][i];for(let c=i;c<n;c++)A[r][c]-=f*A[i][c];b[r]-=f*b[i];}
+  }
+  const x=new Array(n);
+  for(let i=n-1;i>=0;i--){let s=b[i];for(let c=i+1;c<n;c++)s-=A[i][c]*x[c];x[i]=s/A[i][i];}
+  return x;
+}
+// ---- 프레임 구조해석: 차대를 휘는 보(오일러-베르누이 보 요소)로, 축을 스프링으로, 킹핀을 핀으로 푼다 ----
+// 단위: 길이 m, 힘 t, 강성 t/m, 굽힘강성 t·m²
+const E_T=206e9/9806.65;      // 강재 탄성계수
+const TRAC_I=1.544e-4;        // 트랙터 프레임 대표 단면2차모멘트(m⁴): 320×90×12 ㄷ형강 2개
+const T2MPA=9806.65/1e6;      // t/m² 을 MPa 로
+function sectionOf(v){
+  const h=v.bh/1000,b=v.bb/1000,tf=Math.min(v.btf/1000,h/2),tw=Math.min(v.btw/1000,b),hi=h-2*tf;
+  const I=v.bn*(b*h*h*h-(b-tw)*hi*hi*hi)/12;
+  return{I,Z:I/(h/2),EI:E_T*I,fy:v.fy,dyn:v.dyn};
+}
+// 대칭 띠행렬 풀이(위쪽 띠만 저장). 풀 수 없으면 null
+function bandSolve(K,f,n,hb){
+  const w=hb+1;let big=0;
+  for(let i=0;i<n;i++)if(K[i*w]>big)big=K[i*w];
+  for(let i=0;i<n;i++){
+    const p=K[i*w];
+    if(!(p>big*1e-10))return null;
+    const lim=Math.min(hb,n-1-i);
+    for(let d=1;d<=lim;d++){
+      const m=K[i*w+d]/p;
+      if(m===0)continue;
+      const r=i+d;
+      for(let e=d;e<=lim;e++)K[r*w+e-d]-=m*K[i*w+e];
+      f[r]-=m*f[i];
+    }
+  }
+  for(let i=n-1;i>=0;i--){
+    let s=f[i];const lim=Math.min(hb,n-1-i);
+    for(let d=1;d<=lim;d++)s-=K[i*w+d]*f[i+d];
+    f[i]=s/K[i*w];
+  }
+  return f;
+}
+// 보 요소 유한요소 풀이. bodies: [{x0,x1,EI,dist:[{x0,x1,w}],point:[{x,w}],springs:[{x,k}]}], w는 아래 방향 힘(t)
+// hinge: {a,b,x} 두 차체가 x에서 높이만 같다(핀). 절점은 끝, 받침, 핀에 두고 hmax 이하로 나눈다
+function femSolve(bodies,hinge,hmax){
+  hmax=hmax||0.25;
+  const TOL=0.005,near=(xs,x)=>{let j=0;for(let i=1;i<xs.length;i++)if(Math.abs(xs[i]-x)<Math.abs(xs[j]-x))j=i;return j;};
+  const mesh=bodies.map((b,bi)=>{
+    const cut=[b.x0,b.x1];
+    const add=x=>{if(x>b.x0&&x<b.x1&&!cut.some(c=>Math.abs(c-x)<TOL))cut.push(x);};
+    if(hinge&&(bi===hinge.a||bi===hinge.b))add(hinge.x);
+    b.springs.forEach(s=>add(s.x));
+    cut.sort((p,q)=>p-q);
+    const xs=[cut[0]];
+    for(let i=1;i<cut.length;i++){
+      const a=cut[i-1],L=cut[i]-a,n=Math.max(1,Math.ceil(L/hmax-1e-9));
+      for(let j=1;j<=n;j++)xs.push(j===n?cut[i]:a+L*j/n);
+    }
+    return xs;
+  });
+  // 자유도 번호: 모든 절점을 x 순서로 매겨 띠 폭을 줄인다. 핀에서는 처짐 자유도를 함께 쓴다
+  const all=[];
+  mesh.forEach((xs,bi)=>xs.forEach((x,i)=>all.push({bi,i,x})));
+  all.sort((p,q)=>p.x-q.x||p.bi-q.bi);
+  const id=mesh.map(xs=>new Array(xs.length));
+  let n=0,hA=-1,hB=-1;
+  if(hinge){hA=near(mesh[hinge.a],hinge.x);hB=near(mesh[hinge.b],hinge.x);}
+  for(const nd of all){
+    if(hinge&&nd.bi===hinge.b&&nd.i===hB)id[nd.bi][nd.i]=[-1,n++];
+    else{id[nd.bi][nd.i]=[n,n+1];n+=2;}
+  }
+  if(hinge)id[hinge.b][hB][0]=id[hinge.a][hA][0];
+  let hb=1;
+  const els=[];
+  mesh.forEach((xs,bi)=>{
+    for(let i=0;i<xs.length-1;i++){
+      const d=[id[bi][i][0],id[bi][i][1],id[bi][i+1][0],id[bi][i+1][1]];
+      hb=Math.max(hb,Math.max(...d)-Math.min(...d));
+      els.push({bi,x1:xs[i],x2:xs[i+1],L:xs[i+1]-xs[i],last:i===xs.length-2,d});
+    }
+  });
+  const w=hb+1,K=new Float64Array(n*w),f=new Float64Array(n);
+  for(const el of els){
+    const b=bodies[el.bi],L=el.L,c=b.EI/(L*L*L),d=el.d;
+    const ke=[[12*c,6*L*c,-12*c,6*L*c],[6*L*c,4*L*L*c,-6*L*c,2*L*L*c],[-12*c,-6*L*c,12*c,-6*L*c],[6*L*c,2*L*L*c,-6*L*c,4*L*L*c]];
+    for(let p=0;p<4;p++)for(let q=0;q<4;q++)if(d[p]<d[q]||p===q)K[d[p]*w+d[q]-d[p]]+=ke[p][q];
+    // 등가 절점하중: 요소 안 어디에 실려도 형상함수로 정확히 옮긴다
+    const x2=el.x2;
+    for(const pt of b.point){
+      if(!(pt.x>=el.x1&&(pt.x<x2||(el.last&&pt.x<=x2))))continue;
+      const s=(pt.x-el.x1)/L;
+      f[d[0]]+=pt.w*(1-3*s*s+2*s*s*s);f[d[1]]+=pt.w*L*(s-2*s*s+s*s*s);
+      f[d[2]]+=pt.w*(3*s*s-2*s*s*s);f[d[3]]+=pt.w*L*(-s*s+s*s*s);
+    }
+    for(const ds of b.dist){
+      const a=Math.max(ds.x0,el.x1),e=Math.min(ds.x1,x2);
+      if(!(e>a))continue;
+      const q=ds.w/(ds.x1-ds.x0),sa=(a-el.x1)/L,sb=(e-el.x1)/L;
+      const I1=s=>s-s*s*s+s*s*s*s/2,I2=s=>s*s/2-2*s*s*s/3+s*s*s*s/4,I3=s=>s*s*s-s*s*s*s/2,I4=s=>-s*s*s/3+s*s*s*s/4;
+      f[d[0]]+=q*L*(I1(sb)-I1(sa));f[d[1]]+=q*L*L*(I2(sb)-I2(sa));
+      f[d[2]]+=q*L*(I3(sb)-I3(sa));f[d[3]]+=q*L*L*(I4(sb)-I4(sa));
+    }
+  }
+  const at=bodies.map((b,bi)=>b.springs.map(s=>near(mesh[bi],s.x)));
+  bodies.forEach((b,bi)=>b.springs.forEach((s,j)=>{K[id[bi][at[bi][j]][0]*w]+=s.k;}));
+  if(!bandSolve(K,f,n,hb))return null;
+  const out=bodies.map((b,bi)=>{
+    const xs=mesh[bi],wv=xs.map((x,i)=>f[id[bi][i][0]]),th=xs.map((x,i)=>f[id[bi][i][1]]);
+    return{xs,w:wv,th,R:b.springs.map((s,j)=>s.k*wv[at[bi][j]])};
+  });
+  // 핀 힘: 뒤 차체(b)에 실린 무게에서 그 차체의 받침 반력을 뺀 값
+  let pin=0;
+  if(hinge){
+    const b=bodies[hinge.b];
+    for(const p of b.point)pin+=p.w;
+    for(const d of b.dist)pin+=d.w;
+    for(const r of out[hinge.b].R)pin-=r;
+  }
+  for(const o of out)for(const x of o.w)if(!isFinite(x))return null;
+  return{bodies:out,hinge:pin,n,hb};
+}
+// 전단력과 굽힘모멘트를 평형으로 구한다. 아래로 처지게 휘는 쪽이 +
+function beamDiagram(b,ups,xs){
+  const V=[],M=[];
+  for(const x of xs){
+    let v=0,m=0;
+    for(const u of ups)if(u.x<x){v+=u.w;m+=u.w*(x-u.x);}
+    for(const p of b.point)if(p.x<x){v-=p.w;m-=p.w*(x-p.x);}
+    for(const d of b.dist){
+      if(x<=d.x0)continue;
+      const e=Math.min(x,d.x1),len=e-d.x0,q=d.w/(d.x1-d.x0);
+      v-=q*len;m-=q*len*(x-(d.x0+e)/2);
+    }
+    V.push(v);M.push(m);
+  }
+  return{V,M};
+}
+// 차체를 보로, 화물을 하중으로, 축을 스프링으로 옮긴 해석 모델
+function frameModel(v,cargo,opt){
+  const G=groupsOf(v),by={},decks=decksOf(v),sec=sectionOf(v),semi=v.kind==='semi',xk=semi?v.WB-v.e:null,mul=opt&&opt.rigid?opt.rigid:1,B={};
+  G.forEach(g=>{by[g.id]=g;});
+  const mk=(id,x0,x1,EI,main,ref,name,refName)=>{B[id]={id,x0,x1,EI:EI*mul,main,ref,name,refName,dist:[],point:[],springs:[]};};
+  const front=by.F.xs[0]-v.oh,d0=decks[0].x0,d1=d0+decks[0].D,end=g=>g.xs[g.xs.length-1];
+  if(semi){
+    mk('A',front,Math.max(v.WB+1.1,end(by.R)+0.3),E_T*TRAC_I,false,[by.F.xe,by.R.xe],'트랙터 프레임','앞축');
+    mk('B',Math.min(xk-0.9,d0),Math.max(d1,end(by.T)+0.7),sec.EI,true,[xk,by.T.xe],'트레일러 프레임','킹핀');
+  }else{
+    mk('A',Math.min(front,d0),Math.max(d1,end(by.R)+0.5),sec.EI,true,[by.F.xe,by.R.xe],v.kind==='full'?'트럭 프레임':'프레임','앞축');
+    if(v.kind==='full'){const c0=decks[1].x0;mk('C',Math.min(c0,by.P.xs[0]-0.5),Math.max(c0+decks[1].D,end(by.Q)+0.5),sec.EI,true,[by.P.xe,by.Q.xe],'풀트레일러 프레임','트레일러 앞축');}
+  }
+  let n=0;
+  G.forEach(g=>g.xs.forEach((x,j)=>{B[g.body].springs.push({x,k:g.ks*g.sh[j]*100,i:n++});}));
+  cargo.forEach((c,ci)=>{
+    const d=decks[Math.min(decks.length-1,c.on||0)],b=B[d.body],a=d.x0+c.d,w=wOf(c),fit=x=>Math.min(b.x1,Math.max(b.x0,x));
+    if(!(w>0))return;
+    if(c.kind==='wheel'){
+      // 바퀴식 장비는 두 축 자리에 집중하중
+      const p1=c.flip?c.len-c.fo:c.fo,p2=c.flip?c.len-c.fo-c.wb:c.fo+c.wb;
+      if(c.fa>0)b.point.push({x:fit(a+p1),w:c.fa,ci});
+      if(c.ra>0)b.point.push({x:fit(a+p2),w:c.ra,ci});
+    }else{
+      // 바닥에 닿는 길이에 고르게 편다. 무게중심이 치우친 장비는 무게중심을 가운데로 하는 줄인 길이에 편다
+      const g=cgOf(c),half=Math.max(0.05,Math.min(g,1-g)*c.len),xc=a+g*c.len;
+      b.dist.push({x0:fit(xc-half),x1:fit(xc+half),w,ci});
+    }
+  });
+  return{bodies:Object.values(B),sec,xk,n};
+}
+// 화물로 늘어나는 축 하중을 유한요소법으로 구한다. 풀 수 없으면 null
+function frameSolve(v,cargo,opt){
+  const m=frameModel(v,cargo,opt),semi=v.kind==='semi';
+  for(const b of m.bodies){
+    const sup=b.springs.filter(s=>s.k>0).length+(semi&&b.id==='B'?1:0);
+    if(sup<2||!(b.EI>0)||!(b.x1>b.x0))return null;
+  }
+  const sol=femSolve(m.bodies,semi?{a:0,b:1,x:m.xk}:null,opt&&opt.h);
+  if(!sol)return null;
+  const inc=new Array(m.n).fill(0),mesh={};
+  let sum=0,W=0;
+  m.bodies.forEach((b,bi)=>{
+    b.springs.forEach((s,j)=>{inc[s.i]=sol.bodies[bi].R[j];sum+=inc[s.i];});
+    for(const p of b.point)W+=p.w;
+    for(const d of b.dist)W+=d.w;
+    mesh[b.id]=sol.bodies[bi].xs;
+  });
+  if(!(Math.abs(sum-W)<=1e-6*(1+W)))return null;
+  return{inc,K:semi?sol.hinge:0,mesh,model:m,sol};
+}
+// 계산된 축 하중 증가분으로 굽힘모멘트, 응력, 처짐을 그린다. 어느 계산 방식이든 쓸 수 있다
+function frameDiagram(v,cargo,res){
+  const m=frameModel(v,cargo),semi=v.kind==='semi',sec=m.sec,out=[];
+  let worst=null;
+  for(const b of m.bodies){
+    const ups=b.springs.map(s=>({x:s.x,w:res.axles[s.i].inc,lifted:res.axles[s.i].lifted})),pts=b.point.slice();
+    if(semi){if(b.id==='A')pts.push({x:m.xk,w:res.dK});else ups.push({x:m.xk,w:res.dK,pin:true});}
+    const cut=[b.x0,b.x1];
+    const add=x=>{if(x>b.x0&&x<b.x1)cut.push(x);};
+    b.ref.forEach(add);ups.forEach(u=>add(u.x));pts.forEach(p=>add(p.x));b.dist.forEach(d=>{add(d.x0);add(d.x1);});
+    cut.sort((p,q)=>p-q);
+    const xs=[cut[0]];
+    for(let i=1;i<cut.length;i++){
+      const a=cut[i-1],L=cut[i]-a;
+      if(L<1e-9)continue;
+      const n=Math.ceil(L/0.05-1e-9);
+      for(let j=1;j<=n;j++)xs.push(j===n?cut[i]:a+L*j/n);
+    }
+    const{V,M}=beamDiagram({dist:b.dist,point:pts},ups,xs);
+    // 처짐: 곡률 M/EI를 두 번 적분하고, 두 받침을 잇는 직선을 기준으로 잰다(아래가 +)
+    const th=[0],wv=[0];
+    for(let i=1;i<xs.length;i++){
+      const h=xs[i]-xs[i-1];
+      th.push(th[i-1]-(M[i-1]+M[i])/2/b.EI*h);
+      wv.push(wv[i-1]+(th[i-1]+th[i])/2*h);
+    }
+    const atX=x=>{let i=1;while(i<xs.length-1&&xs[i]<x)i++;const t=(x-xs[i-1])/(xs[i]-xs[i-1]||1);return wv[i-1]+(wv[i]-wv[i-1])*t;};
+    const[ra,rb]=b.ref,wa=atX(ra),wb=atX(rb),span=rb-ra;
+    const defl=xs.map((x,i)=>wv[i]-(wa+(wb-wa)*(x-ra)/(span||1)));
+    const sig=M.map(x=>Math.abs(x)/sec.Z*T2MPA),ratio=sig.map(x=>x*sec.dyn/sec.fy);
+    let iM=0,iD=-1;
+    for(let i=0;i<xs.length;i++){
+      if(Math.abs(M[i])>Math.abs(M[iM]))iM=i;
+      if(xs[i]>=ra&&xs[i]<=rb&&(iD<0||Math.abs(defl[i])>Math.abs(defl[iD])))iD=i;
+    }
+    if(iD<0)iD=0;
+    const o={id:b.id,name:b.name,refName:b.refName,main:b.main,x0:b.x0,x1:b.x1,ref:b.ref,xs,V,M,defl,sig,ratio,ups,dist:b.dist,point:b.point,
+      mesh:res.mesh?res.mesh[b.id]:null,Mmax:M[iM],xM:xs[iM],sigma:sig[iM],dmax:defl[iD],xD:xs[iD],span};
+    out.push(o);
+    if(b.main&&(!worst||Math.abs(o.Mmax)>Math.abs(worst.Mmax)))worst=o;
+  }
+  const sigma=worst.sigma,sf=sigma>1e-9?sec.fy/(sigma*sec.dyn):Infinity;
+  return{bodies:out,sec,worst,sigma,sf};
+}
+function compute(v,cargo,method,opt){
+  const decks=decksOf(v),G=groupsOf(v),by={};
+  G.forEach(g=>{by[g.id]=g;});
+  const semi=v.kind==='semi',xk=semi?v.WB-v.e:null;
+  let K=0;
+  // 지렛대 분배: 하중 W가 x에 실리면 두 받침이 거리 비율로 나눠 받는다. 기울이는 모멘트 M도 같은 비율로 나눈다
+  const lever=(ga,gb,W,x,M)=>{const a=(x-ga.xe)/(gb.xe-ga.xe);gb.V+=W*a;ga.V+=W*(1-a);gb.M+=M*a;ga.M+=M*(1-a);};
+  const put=l=>{
+    if(l.body==='A')lever(by.F,by.R,l.W,l.x,l.M);
+    else if(l.body==='C')lever(by.P,by.Q,l.W,l.x,l.M);
+    else{const a=(l.x-xk)/(by.T.xe-xk);by.T.V+=l.W*a;by.T.M+=l.M*a;K+=l.W*(1-a);lever(by.F,by.R,l.W*(1-a),xk,l.M*(1-a));}
+  };
+  const tare=[{W:v.F0+v.R0,x:v.R0*v.WB/(v.F0+v.R0),M:0,body:'A',h:v.hA}];
+  if(semi)tare.push({W:v.Wt,x:xk+v.c,M:0,body:'B',h:v.hB});
+  if(v.kind==='full')tare.push({W:v.P0+v.Q0,x:by.P.x+v.Q0*v.WB2/(v.P0+v.Q0),M:0,body:'C',h:v.hC});
+  let W=0;
+  const loads=cargo.map(c=>{
+    const d=decks[Math.min(decks.length-1,c.on||0)],w=wOf(c);W+=w;
+    return{W:w,x:d.x0+c.d+c.len*cgOf(c),M:w*c.y,body:d.body,h:d.dh+(c.hz!=null?c.hz:c.hgt/2)};
+  });
+  const list=[];
+  G.forEach(g=>g.xs.forEach((x,i)=>list.push({g,i,x,k:g.ks*g.sh[i],load:0,mom:0})));
+  const share=()=>list.forEach(a=>{a.load=a.g.V*a.g.sh[a.i]/a.g.ssum;a.mom=a.g.M*a.g.sh[a.i]/a.g.ssum;});
+  let used='equal';
+  tare.forEach(put);share();
+  // 빈 차 하중은 입력값 그대로 두고, 화물로 늘어나는 하중(inc)만 방식에 따라 나눈다
+  const base=list.map(a=>a.load),K0=K;
+  let inc=null,dK=0,mesh=null;
+  if(method==='fem'){
+    const fs=frameSolve(v,cargo,opt);
+    if(fs){inc=fs.inc;dK=fs.K;mesh=fs.mesh;used='fem';}
+  }
+  if(!inc&&(method==='spring'||method==='fem')){
+    const sums=b=>{let s0=0,s1=0,s2=0;for(const a of list)if(a.g.body===b){s0+=a.k;s1+=a.k*a.x;s2+=a.k*a.x*a.x;}return[s0,s1,s2];};
+    const ld=b=>{let w=0,m=0;for(const l of loads)if(l.body===b){w+=l.W;m+=l.W*l.x;}return[w,m];};
+    const dz={};let ok=true,sK=0;
+    if(semi){
+      // 트랙터와 트레일러를 킹핀에서 핀으로 이은 두 강체. 미지수: 트랙터 높이와 기울기, 트레일러 높이와 기울기, 킹핀 힘
+      const[a0,a1,a2]=sums('A'),[b0,b1,b2]=sums('B'),[w,m]=ld('B');
+      const s=solve([[a0,a1,0,0,-1],[a1,a2,0,0,-xk],[0,0,b0,b1,1],[0,0,b1,b2,xk],[1,xk,-1,-xk,0]],[0,0,w,m,0]);
+      if(s){dz.A=[s[0],s[1]];dz.B=[s[2],s[3]];sK=s[4];}else ok=false;
+    }else{
+      for(const b of v.kind==='full'?['A','C']:['A']){
+        const[s0,s1,s2]=sums(b),[w,m]=ld(b),s=solve([[s0,s1],[s1,s2]],[w,m]);
+        if(s)dz[b]=s;else ok=false;
+      }
+    }
+    if(ok){used='spring';dK=sK;inc=list.map(a=>a.k*(dz[a.g.body][0]+dz[a.g.body][1]*a.x));}
+  }
+  if(inc){
+    K+=dK;list.forEach((a,i)=>{a.load+=inc[i];});
+    // 좌우: 한 덩어리로 기우는 차체 묶음마다 기울이는 모멘트를 축의 강성 곱하기 윤거 제곱 비율로 나눈다
+    for(const u of v.kind==='full'?[['A'],['C']]:[['A','B']]){
+      let Mu=0,rs=0;
+      for(const l of loads)if(u.includes(l.body))Mu+=l.M;
+      for(const a of list)if(u.includes(a.g.body))rs+=a.k*a.g.track*a.g.track;
+      for(const a of list)if(u.includes(a.g.body))a.mom=rs>0?Mu*a.k*a.g.track*a.g.track/rs:0;
+    }
+  }else{loads.forEach(put);share();}
+  let total=0;
+  const axles=list.map((a,i)=>{
+    const g=a.g,left=a.load/2-a.mom/g.track,right=a.load/2+a.mom/g.track,tire=Math.max(left,right)/g.tires;
+    total+=a.load;
+    return{label:g.pre+(g.first+a.i)+'축',gid:g.id,body:g.body,x:a.x,load:a.load,left,right,track:g.track,tires:g.tires,rating:g.rating,tire,util:tire/g.rating,lifted:g.sh[a.i]===0,inc:a.load-base[i]};
+  });
+  // 그림과 크기 계산에 쓰는 모양
+  const first=by.F.xs[0],last=axles[axles.length-1].x,front=first-v.oh,d0=decks[0].x0,d1=d0+decks[0].D,low=semi&&v.s>0.5;
+  const parts=low
+    ?[{x0:xk-0.9,x1:d0,z0:1.2,z1:1.45,deck:0},{x0:d0,x1:d1,z0:v.dh-0.2,z1:v.dh,well:true,deck:0},{x0:d1,x1:Math.max(d1+0.2,last+0.7),z0:1.0,z1:1.25,deck:0}]
+    :[{x0:d0,x1:d1,z0:v.dh-0.22,z1:v.dh,well:true,deck:0}];
+  const frames=[{x0:front,x1:semi?v.WB+1.1:d1,w:0.45}];
+  if(v.kind==='full'){
+    const c0=decks[1].x0,c1=c0+decks[1].D;
+    parts.push({x0:c0,x1:c1,z0:v.dh2-0.22,z1:v.dh2,well:true,deck:1});
+    frames.push({x0:d1,x1:c0,w:0.08},{x0:c0,x1:c1,w:0.45});
+  }
+  let tail=last+0.5,minY=-v.Bw/2,maxY=v.Bw/2,top=0;
+  for(const p of parts)tail=Math.max(tail,p.x1);
+  for(const d of decks)top=Math.max(top,d.dh);
+  cargo.forEach(c=>{
+    const d=decks[Math.min(decks.length-1,c.on||0)];
+    tail=Math.max(tail,d.x0+c.d+c.len+(c.flip?(c.ext||0):(c.rear||0)));minY=Math.min(minY,c.y-c.wid/2);maxY=Math.max(maxY,c.y+c.wid/2);top=Math.max(top,d.dh+c.hgt);
+  });
+  // 정적 전복 한계(강체): (윤거 절반 - 무게중심 좌우 치우침) / 무게중심 높이
+  let srt=Infinity,roll=null;
+  for(const u of v.kind==='full'?[['A'],['C']]:[['A','B']]){
+    let w=0,wh=0,wy=0,f=0,ft=0;
+    for(const l of tare.concat(loads))if(u.includes(l.body)){w+=l.W;wh+=l.W*l.h;wy+=l.M;}
+    for(const a of axles)if(u.includes(a.body)){const p=Math.max(0,a.load);f+=p;ft+=p*a.track;}
+    if(w<=0||f<=0)continue;
+    const h=wh/w,y=wy/w,t=ft/f,s=(t/2-Math.abs(y))/h;
+    if(s<srt){srt=s;roll={h,y,t};}
+  }
+  return{kind:v.kind,method:used,axles,groups:G,total,K:semi?K:null,dK:K-K0,mesh,W,decks,parts,frames,xk,low,front,first,last,tail,
+    dims:{width:maxY-minY,height:top,length:tail-front},srt,roll};
+}
+function wheelState(a,val){
+  if(a.lifted)return'ok';
+  if(val<0||a.load<0)return'over';
+  if(val/a.tires>a.rating+1e-9)return'over';
+  return statusOf(a.load,LIMIT.axle);
+}
+function maxAxle(res){let m=-Infinity;for(const a of res.axles)if(a.load>m)m=a.load;return m;}
+function maxUtil(res){let m=0;for(const a of res.axles)if(a.util>m)m=a.util;return m;}
+function scoreOf(res){
+  let m=0,s=0;const h=LIMIT.axle/2;
+  for(const a of res.axles){
+    m=Math.max(m,a.load/LIMIT.axle,a.util);
+    if(a.load<-1e-9||a.left<-1e-9||a.right<-1e-9)m=Math.max(m,5);
+    s+=(a.left/h)*(a.left/h)+(a.right/h)*(a.right/h);
+  }
+  return m*1e3+s;
+}
+function overlaps(cs,i,d,y){
+  const a=cs[i];
+  for(let j=0;j<cs.length;j++){
+    if(j===i)continue;const b=cs[j];
+    if((a.on||0)!==(b.on||0))continue;
+    if(d<b.d+b.len-1e-6&&b.d<d+a.len-1e-6&&y-a.wid/2<b.y+b.wid/2-1e-6&&b.y-b.wid/2<y+a.wid/2-1e-6)return true;
+  }
+  return false;
+}
+function optimize(v,cargo,method){
+  const cs=cargo.map(c=>({...c})),decks=decksOf(v);
+  for(let i=0;i<cs.length;i++)if(cs[i].y!==0&&!overlaps(cs,i,cs[i].d,0))cs[i].y=0;
+  for(let pass=0;pass<4;pass++){
+    let moved=false;
+    for(let i=0;i<cs.length;i++){
+      const keep=cs[i].d,max=Math.max(0,decks[Math.min(decks.length-1,cs[i].on||0)].D-cs[i].len);
+      let bestD=keep,best=overlaps(cs,i,keep,cs[i].y)?Infinity:scoreOf(compute(v,cs,method));
+      for(let k=0;k<=Math.floor(max/0.05+1e-9);k++){
+        const d=Math.round(k*5)/100;
+        if(overlaps(cs,i,d,cs[i].y))continue;
+        cs[i].d=d;
+        const sc=scoreOf(compute(v,cs,method));
+        if(sc<best-1e-9){best=sc;bestD=d;}
+      }
+      cs[i].d=bestD;
+      if(Math.abs(bestD-keep)>1e-9)moved=true;
+    }
+    if(!moved)break;
+  }
+  return cs;
+}
+// 화물 하나(i번)를 앞뒤로 옮길 때 가장 무거운 축이 어떻게 바뀌는지. ok는 축하중 10 t와 타이어, 들림만 본다
+function sweep(v,cargo,i,method,n){
+  const cs=cargo.map(c=>({...c})),ds=decksOf(v),max=Math.max(0,ds[Math.min(ds.length-1,cs[i].on||0)].D-cs[i].len),out=[];
+  n=max<0.05?0:Math.max(1,n||48);
+  for(let k=0;k<=n;k++){
+    cs[i].d=n?max*k/n:Math.min(cs[i].d,max);
+    const r=compute(v,cs,method);
+    let m=r.axles[0];
+    for(const a of r.axles)if(a.load>m.load)m=a;
+    out.push({d:cs[i].d,max:m.load,label:m.label,ok:m.load<=LIMIT.axle+1e-9&&maxUtil(r)<=1+1e-9&&!r.axles.some(a=>a.load<-1e-9||(!a.lifted&&(a.left<-1e-9||a.right<-1e-9)))});
+  }
+  return out;
+}
+// 계산 근거: 축들이 짐을 나눠 받는 방식의 지렛대 계산을 숫자를 넣은 문장으로 풀어 쓴다. sums는 이 식으로 따로 다시 구한 그룹 합계
+function basisOf(v,cargo){
+  const G=groupsOf(v),by={},decks=decksOf(v),L=[],sums={},n2=x=>x.toFixed(2);
+  G.forEach(g=>{by[g.id]=g;sums[g.id]=0;});
+  const two=(ga,gb,W,x)=>{const span=gb.xe-ga.xe,u=x-ga.xe,b=W*u/span,a=W-b;sums[ga.id]+=a;sums[gb.id]+=b;return{a,b,u,span};};
+  const pair=(ga,gb,tw,tx,di)=>{
+    const t=two(ga,gb,tw,tx);
+    L.push(`받침: ${ga.label} 중심에서 ${gb.label} 중심까지 ${n2(t.span)} m.`);
+    L.push(`빈 차 ${n2(tw)} t: ${ga.label} ${n2(t.a)} t, ${gb.label} ${n2(t.b)} t.`);
+    cargo.forEach((c,i)=>{
+      if(Math.min(decks.length-1,c.on||0)!==di)return;
+      const w=wOf(c),r=two(ga,gb,w,decks[di].x0+c.d+c.len*cgOf(c));
+      L.push(`${i+1}번 짐 ${n2(w)} t, 무게중심이 ${ga.label} 중심 뒤 ${n2(r.u)} m: ${gb.label} ${n2(w)} × ${n2(r.u)} ÷ ${n2(r.span)} = ${n2(r.b)} t, ${ga.label} ${n2(r.a)} t.`);
+    });
+    L.push(`합계: ${ga.label} ${n2(sums[ga.id])} t, ${gb.label} ${n2(sums[gb.id])} t.`);
+  };
+  if(v.kind==='semi'){
+    const xk=v.WB-v.e,Lt=by.T.xe-xk,wbe=by.R.xe-by.F.xe,ek=by.R.xe-xk;
+    let K=v.Wt*(1-v.c/Lt);
+    sums.T+=v.Wt-K;
+    L.push(`받침: 킹핀은 트랙터 앞축 뒤 ${n2(xk-by.F.xe)} m, 트레일러 축 그룹 중심은 킹핀 뒤 ${n2(Lt)} m.`);
+    L.push(`빈 트레일러 ${n2(v.Wt)} t, 무게중심이 킹핀 뒤 ${n2(v.c)} m: 킹핀 ${n2(v.Wt)} × (${n2(Lt)} − ${n2(v.c)}) ÷ ${n2(Lt)} = ${n2(K)} t, 트레일러 축 ${n2(v.Wt-K)} t.`);
+    cargo.forEach((c,i)=>{
+      const w=wOf(c),u=decks[0].x0+c.d+c.len*cgOf(c)-xk,kc=w*(1-u/Lt);
+      K+=kc;sums.T+=w-kc;
+      L.push(`${i+1}번 짐 ${n2(w)} t, 무게중심이 킹핀 뒤 ${n2(u)} m: 킹핀 ${n2(w)} × (${n2(Lt)} − ${n2(u)}) ÷ ${n2(Lt)} = ${n2(kc)} t, 트레일러 축 ${n2(w-kc)} t.`);
+    });
+    L.push(`합계: 킹핀 하중 ${n2(K)} t, 트레일러 축 그룹 ${n2(sums.T)} t.`);
+    const t=two(by.F,by.R,v.F0+v.R0,v.R0*v.WB/(v.F0+v.R0)),r=two(by.F,by.R,K,xk);
+    L.push(`트랙터: 킹핀이 뒤축 그룹 중심 앞 ${n2(ek)} m, 앞축에서 뒤축 그룹 중심까지 ${n2(wbe)} m. 앞축 ${n2(t.a)} + ${n2(K)} × ${n2(ek)} ÷ ${n2(wbe)} = ${n2(sums.F)} t, 뒤축 그룹 ${n2(t.b)} + ${n2(r.b)} = ${n2(sums.R)} t.`);
+    sums.K=K;
+  }else{
+    pair(by.F,by.R,v.F0+v.R0,v.R0*v.WB/(v.F0+v.R0),0);
+    if(v.kind==='full')pair(by.P,by.Q,v.P0+v.Q0,by.P.x+v.Q0*v.WB2/(v.P0+v.Q0),1);
+  }
+  for(const g of G)if(g.n>1)L.push(`${g.label} 그룹 ${n2(sums[g.id])} t를 분담 비중 ${g.sh.join(' : ')}로 나눔: ${g.sh.map(w=>n2(sums[g.id]*w/g.ssum)).join(', ')} t.`);
+  let My=0;
+  for(const c of cargo)My+=wOf(c)*c.y;
+  if(Math.abs(My)>1e-9)L.push(`좌우: 짐이 치우친 모멘트(무게 × 치우친 거리의 합) ${n2(My)} t·m를 앞뒤 하중과 같은 비율로 각 축에 나누고, 그 값을 윤거로 나눠 오른쪽 바퀴에 더하고 왼쪽 바퀴에서 뺌.`);
+  return{lines:L,sums};
+}
+// 빈 차 계근값(그룹 합계)으로 공차 제원을 거꾸로 맞춘다
+function calibrate(v,m){
+  const o={...v};
+  if(v.kind==='semi'){
+    const K0=v.Wt-m.T;
+    if(!(m.T>0&&K0>0))return{err:'trailer'};
+    const f=v.e/v.WB;
+    o.c=m.T*v.L/v.Wt;o.F0=m.F-K0*f;o.R0=m.R-K0*(1-f);
+    if(!(o.F0>0&&o.R0>0))return{err:'tractor'};
+  }else{
+    if(!(m.F>0&&m.R>0))return{err:'empty'};
+    o.F0=m.F;o.R0=m.R;
+    if(v.kind==='full'){if(!(m.P>0&&m.Q>0))return{err:'empty'};o.P0=m.P;o.Q0=m.Q;}
+  }
+  return{v:o};
+}
+//</calc>
+
+const AX={tf:2.05,tr:1.85,kf:1,kr:2,rf:4.0,rr:3.15,Bw:2.48,oh:1.4,sF:0.6,sR:2.0};
+// 프레임 단면 예시(mm, MPa): 트레일러 주보 I형 2개, 로우베드 낮은 주보, 트럭 ㄷ형 프레임 2개. 모두 가정값
+const SEC_T={bh:500,bb:140,btf:14,btw:8,bn:2,fy:355,dyn:1.5},SEC_L={bh:300,bb:200,btf:25,btw:12,bn:2,fy:355,dyn:1.5},SEC_C={bh:320,bb:90,btf:12,btw:12,bn:2,fy:420,dyn:1.5};
+const TRAC={kind:'semi',nf:1,nr:2,F0:5.2,R0:4.0,WB:3.98,e:0.4,hA:1.1,nt:3,tt:1.85,kt:2,rt:3.15,sT:2.0,...AX,...SEC_T};
+const box=(w,len,wid,hgt,d,y)=>({kind:'box',w,len,wid,hgt,d,y:y||0,on:0,cg:0.5,flip:false,hz:null,fa:0,ra:0,wb:0,fo:0,ext:0,rear:0,shape:'',name:'',eq:''});
+// 장비 목록: 디벨론 제품 페이지의 장비중량(t), 전장 L, 전폭, 전고(m). tail은 후단선회반경, tumbler는 텀블러중심간거리
+const DV='https://asia.develon-ce.com/kr/products/excavators-detail/',DG='https://global.develon-ce.com/kr/products/excavators-detail/';
+const EQUIP=[
+  {id:'dx10z',name:'1톤급 DX10Z-7K',w:0.99,L:2.854,wid:0.92,hgt:1.449,src:DV+'112/DX10Z-7K'},
+  {id:'dx17z',name:'1.7톤급 (017) DX17Z-7',w:1.93,L:3.48,wid:1.36,hgt:2.36,src:DV+'10'},
+  {id:'dx30z',name:'3톤급 (030) DX30Z-7',w:2.85,L:4.19,wid:1.55,hgt:2.545,src:'https://asia.doosanequipment.com/kr/products/excavators-detail/50/DX30Z-7'},
+  {id:'dx35z',name:'3.5톤급 (035) DX35Z-7',w:4.14,L:4.76,wid:1.55,hgt:2.575,src:DV+'51/DX35Z-7'},
+  {id:'dx65',name:'6톤급 (02) DX65-7',w:6.4,L:5.965,wid:1.955,hgt:2.58,src:DV+'68/DX65-7'},
+  {id:'dx150lc',name:'14톤급 (06) DX150LC-7',w:14.5,L:7.43,wid:2.59,hgt:3.33,src:DG+'71'},
+  {id:'dx240',name:'24톤급 (08) DX240',w:23.6,L:9.585,wid:2.99,hgt:3.28,tail:2.855,tumbler:3.65,src:DV+'113/DX240'},
+  {id:'dx240lcr',name:'24톤급 (08) 소선회 DX240LCR-7',w:24.5,L:7.91,wid:2.99,hgt:3.4,tail:1.724,tumbler:3.65,src:DV+'87'},
+  {id:'dx320lc',name:'33톤급 (텐) DX320LC-7',w:32.9,L:10.67,wid:3.2,hgt:3.66,src:DG+'76'},
+  {id:'dx400lc',name:'40톤급 DX400LC-7',w:40.9,L:11.34,wid:3.495,hgt:3.745,src:DV+'81/DX400LC-7'},
+  {id:'dx65w',name:'6톤급 (02W) DX65W-7K',w:6.7,L:5.93,wid:1.92,hgt:3.185,wheel:true,src:DV+'125/DX65W-7K'},
+  {id:'dx100w',name:'10톤급 DX100W-7',w:10.9,L:6.35,wid:2.475,hgt:3.675,wheel:true,src:DG+'91'},
+  {id:'dx150w',name:'15톤급 (06W) DX150W-7K',w:15.75,L:7.14,wid:2.495,hgt:3.93,wheel:true,src:DV+'100'},
+  {id:'dx170w',name:'16톤급 DX170W-7K',w:16.3,L:7.545,wid:2.495,hgt:3.965,wheel:true,src:DG+'101'},
+  {id:'dx220w',name:'21톤급 (08W) DX220W-7K',w:21.26,L:9.23,wid:2.495,hgt:3.995,wheel:true,src:DV+'114/DX220W-7K'}
+];
+// 바닥에 닿는 길이와 앞뒤로 나온 길이. 텀블러 거리와 후단선회반경이 있으면 그것으로, 없으면 DX240의 비율로 잡는다
+function equipDims(q){
+  if(q.tumbler){const len=+(q.tumbler+0.8).toFixed(2),rear=+Math.max(0,q.tail-len/2).toFixed(2);return{len,rear,ext:+Math.max(0,q.L-len-rear).toFixed(2)};}
+  return{len:+(q.L*0.46).toFixed(2),rear:+(q.L*0.07).toFixed(2),ext:+(q.L*0.47).toFixed(2)};
+}
+function equipCargo(q){
+  const m=equipDims(q);
+  return{...box(q.w,m.len,q.wid,q.hgt,0,0),kind:'track',ext:m.ext,rear:m.rear,shape:q.wheel?'excw':'exc',name:q.name,eq:q.id};
+}
+const EQ=id=>EQUIP.find(q=>q.id===id);
+const PRESETS={
+  flat3:{v:{...TRAC,Wt:7.5,L:7.9,s:-1.2,D:12.8,c:4.9,dh:1.4,hB:1.0},cargo:[box(22,5,1.8,1.8,0.5,0.3)]},
+  low3:{v:{...TRAC,...SEC_L,Wt:9.5,L:9.4,s:2.6,D:5.0,c:5.8,dh:0.9,hB:0.8},cargo:[equipCargo(EQ('dx150lc'))]},
+  cont3:{v:{...TRAC,Wt:5.0,L:8.0,s:-1.0,D:12.3,c:5.4,dh:1.25,hB:0.9},cargo:[box(24,12.19,2.44,2.59,0.05,0)]},
+  tank3:{v:{...TRAC,Wt:7.0,L:7.6,s:-0.9,D:11.0,c:4.8,dh:1.3,hB:1.3},cargo:[box(23,11,2.4,1.9,0,0)]},
+  dump3:{v:{...TRAC,Wt:8.0,L:6.6,s:-0.8,D:8.6,c:4.2,dh:1.5,hB:1.2},cargo:[box(22.5,8.6,2.3,1.5,0,0)]},
+  wing3:{v:{...TRAC,Wt:9.0,L:8.0,s:-1.2,D:12.6,c:5.2,dh:1.3,hB:1.6},cargo:[box(20,12,2.4,2.4,0.3,0)]},
+  cargo5:{v:{kind:'rigid',nf:2,nr:3,F0:7.0,R0:6.5,WB:6.9,b:0,D:10.1,dh:1.4,hA:1.2,...AX,...SEC_C},cargo:[box(24,6,2.2,1.6,4.1,0)]},
+  cargo3:{v:{kind:'rigid',nf:1,nr:2,F0:4.6,R0:4.6,WB:6.3,b:0.9,D:8.2,dh:1.4,hA:1.2,...AX,...SEC_C},cargo:[box(13,4,2.0,1.5,4.2,0)]},
+  self5:{v:{kind:'rigid',nf:2,nr:3,F0:7.4,R0:8.1,WB:6.9,b:0.2,D:10.0,dh:1.15,hA:1.1,...AX,...SEC_C},cargo:[{...equipCargo(EQ('dx65')),d:3.5}]},
+  full:{v:{kind:'full',nf:1,nr:2,F0:4.4,R0:4.2,WB:4.9,b:0.7,D:6.2,dh:1.4,hA:1.2,n1:1,n2:2,P0:2.0,Q0:3.5,WB2:4.6,b2:-1.0,D2:7.2,dh2:1.3,gap:1.0,t2:1.85,k2:2,r2:3.15,hC:1.0,sP:2.0,sQ:2.0,...AX,...SEC_C},
+    cargo:[box(8,5.5,2.3,1.5,0.3,0),{...box(12,6.5,2.3,1.5,0.35,0),on:1}]}
+};
+// 브랜드 제원. set은 계산기에 넣는 값(t, m), 나머지는 화면에 보여 주는 출처 설명
+const VOLVO_NOTE='볼보 자료의 무게는 오일과 냉각수 포함, 연료와 운전자 제외이고 3%까지 다를 수 있습니다.';
+const ASSUME_T='윤거, 타이어 허용하중, 무게중심 높이, 스프링 강성.';
+const SRC={
+  vfm:['볼보 모델 레인지 자료 FM 62T T1A (한국, 2026-02-24)','https://stpi.it.volvo.com/STPIFiles/Volvo/ModelRange/fm62tt1a_kor_engvt.pdf'],
+  vfh:['볼보 모델 레인지 자료 FH 62T T3A (지역 코드 8AS, 2021-12-13)','https://stpi.it.volvo.com/STPIFiles/Volvo/ModelRange/fh62tt3a_8as_engvt.pdf'],
+  vfh16:['볼보 모델 레인지 자료 FH 64T 6L (영국)','https://stpi.it.volvo.com/STPIFiles/Volvo/ModelRange/fh64t6l_gbr_eng.pdf'],
+  vfm10:['볼보 모델 레인지 자료 FM 104RFT3A (한국, 2026-09-25)','https://stpi.it.volvo.com/STPIFiles/Volvo/ModelRange/fm104rft3a_kor_engvt.pdf'],
+  hman:['현대 엑시언트 2026 취급설명서 제원','https://ownersmanual.hyundai.com/full_webhelp/QZ/2026/ko_KR/ida079ea692c8.html'],
+  hspec:['현대 엑시언트 2025 제원표','https://www.hyundai.com/ccontents/carmng/CP00000006/xcient-2025-spec.pdf'],
+  setr:['이트럭스 스카니아 500R 트랙터 제원 (제조사 자료 아님)','https://etrucks.co.kr/m/truck/detail.php?idx=1782'],
+  sau:['스카니아 호주 R 500 6x4 제원서','https://www.scania.com/content/dam/scanianoe/market/au/experience-scania/spec-sheets/R500_6x4_Specifications.pdf'],
+  tata:['이트럭스 타타대우 트랙터 제원 (제조사 자료 아님)','https://etrucks.co.kr/m/truck/detail.php?idx=983'],
+  man:['이트럭스 뉴 MAN TGX 6x2 트랙터 제원 (제조사 자료 아님)','https://www.etrucks.co.kr/m/truck/detail.php?idx=1872'],
+  man2:['이트럭스 MAN TGX 윤거 (제조사 자료 아님)','https://etrucks.co.kr/m/truck/detail.php?idx=1242'],
+  benz:['이트럭스 뉴 악트로스 L 2653LS 제원 (제조사 자료 아님)','https://etrucks.co.kr/m/truck/detail.php?idx=1663']
+};
+const NO_TARE='공차 하중은 공개 자료에서 찾지 못해 가정값을 넣었습니다. 등록증이나 제원표의 공차 축중으로 꼭 바꾸세요.';
+const BRANDS=[
+  {id:'vfm62-32',brand:'볼보',name:'FM 6x2 트랙터 D11, 축간 3,200',kind:'semi',src:[SRC.vfm],
+    set:{nr:2,F0:4.71,R0:3.425,WB:3.885,e:0.43,oh:1.365,tf:2.05,tr:1.85,kf:1,kr:2,rf:4.0,rr:3.35},
+    official:'공차 앞축 4,710 kg, 뒤 두 축 합 3,425 kg. 축간거리 3,200 mm, 이론 축간거리 3,885 mm. 타이어 315/80R22.5. 허용 축하중 앞 7,100 kg, 뒤 22,500 kg. '+VOLVO_NOTE,
+    derived:'앞 오버행 1,365 mm는 전체 길이에서 축간거리, 뒤 두 축 간격, 뒤 오버행을 빼서 구했습니다. 커플러 위치는 허용 축하중이 앞뒤 동시에 차는 자리로 잡았습니다.',assumed:ASSUME_T},
+  {id:'vfm62-34',brand:'볼보',name:'FM 6x2 트랙터 D11, 축간 3,400',kind:'semi',src:[SRC.vfm],
+    set:{nr:2,F0:4.75,R0:3.4,WB:4.085,e:0.45,oh:1.365,tf:2.05,tr:1.85,kf:1,kr:2,rf:4.0,rr:3.35},
+    official:'공차 앞축 4,750 kg, 뒤 두 축 합 3,400 kg. 축간거리 3,400 mm, 이론 축간거리 4,085 mm. 타이어 315/80R22.5. 허용 축하중 앞 7,100 kg, 뒤 22,500 kg. '+VOLVO_NOTE,
+    derived:'앞 오버행 1,365 mm는 전체 길이에서 축간거리, 뒤 두 축 간격, 뒤 오버행을 빼서 구했습니다. 커플러 위치는 허용 축하중이 앞뒤 동시에 차는 자리로 잡았습니다.',assumed:ASSUME_T},
+  {id:'vfm62-37',brand:'볼보',name:'FM 6x2 트랙터 D11, 축간 3,700',kind:'semi',src:[SRC.vfm],
+    set:{nr:2,F0:4.78,R0:3.385,WB:4.385,e:0.47,oh:1.365,tf:2.05,tr:1.85,kf:1,kr:2,rf:4.0,rr:3.35},
+    official:'공차 앞축 4,780 kg, 뒤 두 축 합 3,385 kg. 축간거리 3,700 mm, 이론 축간거리 4,385 mm. 타이어 315/80R22.5. 허용 축하중 앞 7,100 kg, 뒤 22,500 kg. '+VOLVO_NOTE,
+    derived:'앞 오버행 1,365 mm는 전체 길이에서 축간거리, 뒤 두 축 간격, 뒤 오버행을 빼서 구했습니다. 커플러 위치는 허용 축하중이 앞뒤 동시에 차는 자리로 잡았습니다.',assumed:ASSUME_T},
+  {id:'vfh62-34',brand:'볼보',name:'FH 6x2 트랙터 D13, 축간 3,400',kind:'semi',src:[SRC.vfh],
+    warn:'한국 사양 자료를 찾지 못해 다른 지역 자료(2021년)를 넣었습니다. 국내 출고 차와 무게가 다를 수 있습니다.',
+    set:{nr:2,F0:4.96,R0:2.915,WB:3.941,e:0.61,oh:1.365,tf:2.06,tr:1.85,kf:1,kr:2,rf:4.0,rr:3.35},
+    official:'공차 앞축 4,960 kg, 뒤 두 축 합 2,915 kg. 축간거리 3,400 mm, 이론 축간거리 3,941 mm. 타이어 315/80R22.5. 허용 축하중 앞 7,700 kg, 뒤 18,000 kg. '+VOLVO_NOTE,
+    derived:'앞 오버행 1,365 mm와 커플러 위치는 FM과 같은 방법으로 구했습니다. 이 자료의 이론 축간거리는 구동축이 태그축보다 많이 받는 것으로 잡혀 있는데, 계산기는 뒤 두 축이 똑같이 나눈다고 봅니다.',
+    assumed:'윤거는 출처가 확인되지 않은 국내 제원표의 2,060과 1,850 mm를 넣었습니다. 타이어 허용하중, 무게중심 높이, 스프링 강성도 가정입니다.'},
+  {id:'vfh16-64',brand:'볼보',name:'FH16 6x4 트랙터, 축간 3,400 (영국 사양)',kind:'semi',src:[SRC.vfh16],
+    warn:'영국 사양 자료입니다. 국내 출고 차와 무게가 다를 수 있습니다.',
+    set:{nr:2,F0:5.29,R0:3.785,WB:4.085,e:0.52,oh:1.365,tf:2.05,tr:1.85,kf:1,kr:2,rf:4.0,rr:3.35},
+    official:'공차 앞축 5,290 kg, 뒤 두 축 합 3,785 kg. 축간거리 3,400 mm. 타이어 315/80R22.5. 허용 축하중 앞 7,500 kg, 뒤 19,000 kg. '+VOLVO_NOTE,
+    derived:'뒤 두 축 중심까지 4,085 mm는 축간거리에 뒤 두 축 간격 1,370 mm의 절반을 더한 값입니다. 커플러 위치는 허용 축하중이 앞뒤 동시에 차는 자리로 잡았습니다.',
+    assumed:'앞 오버행, '+ASSUME_T},
+  {id:'hxc62',brand:'현대',name:'엑시언트 6x2 트랙터',kind:'semi',src:[SRC.hman,SRC.hspec],warn:NO_TARE,
+    set:{nr:2,F0:5.0,R0:3.5,WB:3.975,e:0.5,oh:1.4,tf:2.08,tr:1.845,kf:1,kr:2,rf:3.55,rr:3.15},
+    official:'전장 7,070 mm, 전폭 2,490 mm, 축간거리 3,300 mm, 윤거 앞 2,080 mm와 뒤 1,845 mm. 타이어 12R22.5, 앞축 타이어 허용 하중 한 개 3,550 kg.',
+    derived:'뒤 두 축 중심까지 3,975 mm는 축간거리에 뒤 두 축 간격 1,350 mm의 절반을 더한 값입니다. 간격 1,350 mm는 같은 자료의 6x4 수치에서 미루어 잡았습니다.',
+    assumed:'공차 앞축 5.0 t와 뒤 3.5 t, 커플러 위치, 앞 오버행, 뒤축 타이어 허용하중, 무게중심 높이, 스프링 강성.'},
+  {id:'hxc64',brand:'현대',name:'엑시언트 6x4 트랙터',kind:'semi',src:[SRC.hman],warn:NO_TARE,
+    set:{nr:2,F0:5.2,R0:4.0,WB:3.975,e:0.5,oh:1.4,tf:2.06,tr:1.825,kf:1,kr:2,rf:3.55,rr:3.15},
+    official:'전장 7,035 mm, 전폭 2,490 mm, 축간거리 4,650 mm, 윤거 앞 2,060 mm와 뒤 1,825 mm.',
+    derived:'자료의 축간거리 4,650 mm를 앞축에서 맨 뒤축까지로 읽었습니다. 전장이 7,035 mm라 그렇게 읽어야 길이가 맞습니다. 뒤 두 축 중심까지는 여기서 675 mm를 뺀 3,975 mm입니다.',
+    assumed:'공차 앞축 5.2 t와 뒤 4.0 t, 커플러 위치, 앞 오버행, 타이어 허용하중, 무게중심 높이, 스프링 강성.'},
+  {id:'hxc42',brand:'현대',name:'엑시언트 4x2 트랙터',kind:'semi',src:[SRC.hman],warn:NO_TARE,
+    set:{nr:1,F0:4.6,R0:2.4,WB:3.6,e:0.5,oh:1.4,tf:2.06,tr:1.825,kf:1,kr:2,rf:3.55,rr:3.15},
+    official:'전장 6,160 mm, 전폭 2,490 mm, 축간거리 3,600 mm, 윤거 앞 2,060 mm와 뒤 1,825 mm.',derived:'',
+    assumed:'공차 앞축 4.6 t와 뒤 2.4 t, 커플러 위치, 앞 오버행, 타이어 허용하중, 무게중심 높이, 스프링 강성.'},
+  {id:'s500r62',brand:'스카니아',name:'500 R 6x2 트랙터 (국내)',kind:'semi',src:[SRC.setr],
+    warn:'스카니아코리아 홈페이지에는 수치가 없어 상용차 정보 사이트의 치수를 넣었습니다. '+NO_TARE,
+    set:{nr:2,F0:5.0,R0:3.5,WB:4.025,e:0.5,oh:1.4,tf:2.085,tr:1.85,kf:1,kr:2,rf:3.55,rr:3.15},
+    official:'전장 6,985 mm, 전폭 2,495 mm, 축간거리 3,350 mm, 윤거 앞 2,085 mm와 뒤 1,850 mm. 타이어 295/80R22.5.',
+    derived:'뒤 두 축 중심까지 4,025 mm는 축간거리에 뒤 두 축 간격 1,350 mm(가정)의 절반을 더한 값입니다.',
+    assumed:'공차 앞축 5.0 t와 뒤 3.5 t, 커플러 위치, 앞 오버행, 타이어 허용하중, 무게중심 높이, 스프링 강성.'},
+  {id:'sr500-64au',brand:'스카니아',name:'R 500 6x4 트랙터 (호주 사양)',kind:'semi',src:[SRC.sau],
+    warn:'호주 사양 자료입니다. 연료 탱크가 1,030 L로 커서 국내 출고 차보다 무겁게 나올 수 있습니다.',
+    set:{nr:2,F0:5.82,R0:3.955,WB:3.825,e:0.3,oh:1.4,tf:2.05,tr:1.85,kf:1,kr:2,rf:3.55,rr:3.15},
+    official:'공차 앞축 5,820 kg, 뒤 3,955 kg (연료를 가득 채운 상태, 턴테이블과 운전자 제외, 오차 5%). 앞축에서 첫 뒤축까지 3,150 mm, 뒤 두 축 중심까지 3,825 mm. 타이어 295/80R22.5. 앞 스프링 용량 7,100 kg, 뒤 서스펜션 용량 19,000 kg.',
+    derived:'커플러 위치는 앞 스프링 용량과 뒤 서스펜션 용량이 동시에 차는 자리로 잡았습니다.',assumed:'앞 오버행, '+ASSUME_T},
+  {id:'vfm104-60',brand:'볼보',name:'FM 10x4 카고 샤시 D13, 축간 6,000',kind:'rigid',src:[SRC.vfm10],
+    warn:'적재함을 올리기 전 샤시 무게입니다. 적재함 무게(보통 2~3 t)를 화물로 추가하거나, 공차 하중을 완성차 계근값으로 바꾸세요.',
+    set:{nf:2,nr:3,F0:6.855,R0:4.29,WB:6.313,b:-0.25,D:10.07,oh:1.4,tf:2.05,tr:1.85,kf:1,kr:2,rf:4.0,rr:3.35},
+    official:'샤시 무게 앞 두 축 합 6,855 kg, 뒤 세 축 합 4,290 kg. 축간거리 6,000 mm, 이론 축간거리 6,313 mm, 적재함 길이 10,070 mm. 타이어 315/80R22.5. 허용 축하중 앞 16,000 kg, 뒤 33,000 kg. '+VOLVO_NOTE,
+    derived:'적재함 위치는 자료에서 확인하지 못했습니다. 고르게 실었을 때 앞뒤 허용 축하중이 동시에 차는 자리에 적재함 가운데가 오도록 잡았습니다.',
+    assumed:'앞 오버행, 적재함 바닥 높이, '+ASSUME_T+' 맨 뒤 태그축은 실제로 단륜인데 계산기는 뒤 세 축을 모두 복륜으로 봅니다.'}
+];
+BRANDS.push(
+  {id:'tmaxen62',brand:'타타대우',name:'맥쎈 6x2 트랙터',kind:'semi',src:[SRC.tata],
+    warn:'제조사 홈페이지에는 수치가 없어 상용차 정보 사이트의 치수를 넣었습니다. '+NO_TARE,
+    set:{nr:2,F0:5.0,R0:3.5,WB:3.975,e:0.5,oh:1.4,tf:2.05,tr:1.85,kf:1,kr:2,rf:3.55,rr:3.15},
+    official:'전장 6,955 mm, 전폭 2,490 mm, 축간거리 3,300 mm.',
+    derived:'뒤 두 축 중심까지 3,975 mm는 축간거리에 뒤 두 축 간격 1,350 mm(가정)의 절반을 더한 값입니다.',
+    assumed:'공차 앞축 5.0 t와 뒤 3.5 t, 커플러 위치, 앞 오버행, 윤거, 타이어 허용하중, 무게중심 높이, 스프링 강성.'},
+  {id:'mtgx62',brand:'만',name:'뉴 TGX 6x2 트랙터',kind:'semi',src:[SRC.man,SRC.man2],
+    warn:'상용차 정보 사이트의 치수입니다. '+NO_TARE,
+    set:{nr:2,F0:5.0,R0:3.5,WB:3.975,e:0.5,oh:1.4,tf:2.07,tr:1.83,kf:1,kr:2,rf:4.0,rr:3.35},
+    official:'전장 6,985 mm, 전폭 2,495 mm, 축간거리 3,300 mm, 뒤 두 축 간격 1,350 mm, 윤거 앞 2,070 mm와 뒤 1,830 mm. 타이어 315/80R22.5.',
+    derived:'뒤 두 축 중심까지 3,975 mm는 축간거리에 뒤 두 축 간격의 절반을 더한 값입니다.',
+    assumed:'공차 앞축 5.0 t와 뒤 3.5 t, 커플러 위치, 앞 오버행, 타이어 허용하중, 무게중심 높이, 스프링 강성.'},
+  {id:'bactros62',brand:'벤츠',name:'악트로스 L 2653LS 6x2 트랙터',kind:'semi',src:[SRC.benz],
+    warn:'상용차 정보 사이트의 수치입니다. 공차중량은 합계만 있어 앞 58, 뒤 42의 비율로 나눠 넣었습니다. 제원표의 축중으로 바꾸세요.',
+    set:{nr:2,F0:5.21,R0:3.77,WB:3.925,e:0.42,oh:1.4,tf:2.05,tr:1.85,kf:1,kr:2,rf:3.55,rr:3.15},
+    official:'전장 6,800 mm, 전폭 2,495 mm, 축간거리 3,250 mm, 뒤 두 축 간격 1,350 mm, 공차중량 8,980 kg. 앞 타이어 295/80R22.5. 축 용량 7.5 t, 13.0 t, 10.0 t.',
+    derived:'뒤 두 축 중심까지 3,925 mm는 축간거리에 뒤 두 축 간격의 절반을 더한 값입니다. 커플러 위치는 축 용량이 앞뒤 동시에 차는 자리로 잡았습니다.',
+    assumed:'공차 앞뒤 분배, 앞 오버행, 윤거, 타이어 허용하중, 무게중심 높이, 스프링 강성.'}
+);
+const BORDER=['현대','타타대우','볼보','스카니아','만','벤츠'];
+BRANDS.sort((a,b)=>BORDER.indexOf(a.brand)-BORDER.indexOf(b.brand));
+const UNITK=['nf','nr','F0','R0','WB','e','oh','tf','tr','kf','kr','rf','rr','b','D'];
+const SPR='스프링 강성 (스프링과 구조해석 계산에 쓰임, 축 하나 기준)';
+const SEC=[['bh','주보(세로보) 높이','mm',1],['bb','플랜지 폭','mm',1],['btf','플랜지 두께','mm',1],['btw','웨브 두께','mm',1],['bn','주보 개수','개',1],['fy','강재 항복강도','MPa',5],['dyn','충격계수 (달릴 때 흔들림)','배',0.1]];
+const FIELDS={
+  semi:[
+    ['#','무게와 앞뒤 치수'],
+    ['nr','트랙터 뒤축 수','개'],['F0','트랙터 공차 앞축 하중','t'],['R0','트랙터 공차 뒤축 하중 (합)','t'],
+    ['WB','앞축에서 뒤축 그룹 중심까지','m'],['e','커플러 위치 (뒤축 중심에서 앞으로)','m'],
+    ['nt','트레일러 축 수','개'],['Wt','트레일러 공차중량','t'],['L','킹핀에서 트레일러 축 그룹 중심까지','m'],
+    ['s','적재함 앞끝 위치 (킹핀 기준, 뒤쪽이 +)','m'],['D','적재함 길이','m'],['c','트레일러 공차 무게중심 (킹핀 뒤로)','m'],
+    ['oh','앞축에서 차 앞끝까지','m'],
+    ['#','폭과 높이'],
+    ['Bw','적재함 폭','m'],['dh','적재함 바닥 높이','m'],
+    ['tf','트랙터 앞축 윤거 (좌우 바퀴 중심 거리)','m'],['tr','트랙터 뒤축 윤거','m'],['tt','트레일러 윤거','m'],
+    ['hA','트랙터 빈 차 무게중심 높이','m'],['hB','트레일러 빈 차 무게중심 높이','m'],
+    ['#','타이어'],
+    ['kf','트랙터 앞축 한쪽 타이어 수','개'],['rf','트랙터 앞축 타이어 한 개 허용하중','t'],
+    ['kr','트랙터 뒤축 한쪽 타이어 수','개'],['rr','트랙터 뒤축 타이어 한 개 허용하중','t'],
+    ['kt','트레일러 한쪽 타이어 수','개'],['rt','트레일러 타이어 한 개 허용하중','t'],
+    ['#','가변축: 축별 분담 비중 (앞에서부터)'],
+    ['sh','R','트랙터 뒤축'],['sh','T','트레일러 축'],
+    ['#',SPR],
+    ['sF','트랙터 앞축','t/cm'],['sR','트랙터 뒤축','t/cm'],['sT','트레일러 축','t/cm']
+  ],
+  rigid:[
+    ['#','무게와 앞뒤 치수'],
+    ['nf','앞축 수','개'],['nr','뒤축 수','개'],['F0','공차 앞축 하중 (합)','t'],['R0','공차 뒤축 하중 (합)','t'],
+    ['WB','앞축 그룹 중심에서 뒤축 그룹 중심까지','m'],['b','적재함 앞끝 위치 (앞축 중심 기준, 뒤쪽이 +)','m'],['D','적재함 길이','m'],
+    ['oh','맨 앞축에서 차 앞끝까지','m'],
+    ['#','폭과 높이'],
+    ['Bw','적재함 폭','m'],['dh','적재함 바닥 높이','m'],['tf','앞축 윤거 (좌우 바퀴 중심 거리)','m'],['tr','뒤축 윤거','m'],
+    ['hA','빈 차 무게중심 높이','m'],
+    ['#','타이어'],
+    ['kf','앞축 한쪽 타이어 수','개'],['rf','앞축 타이어 한 개 허용하중','t'],
+    ['kr','뒤축 한쪽 타이어 수','개'],['rr','뒤축 타이어 한 개 허용하중','t'],
+    ['#','가변축: 축별 분담 비중 (앞에서부터)'],
+    ['sh','F','앞축'],['sh','R','뒤축'],
+    ['#',SPR],
+    ['sF','앞축','t/cm'],['sR','뒤축','t/cm']
+  ],
+  full:[
+    ['#','트럭: 무게와 앞뒤 치수'],
+    ['nf','앞축 수','개'],['nr','뒤축 수','개'],['F0','공차 앞축 하중 (합)','t'],['R0','공차 뒤축 하중 (합)','t'],
+    ['WB','앞축 그룹 중심에서 뒤축 그룹 중심까지','m'],['b','적재함 앞끝 위치 (앞축 중심 기준, 뒤쪽이 +)','m'],['D','적재함 길이','m'],
+    ['oh','맨 앞축에서 차 앞끝까지','m'],
+    ['#','풀트레일러: 무게와 앞뒤 치수'],
+    ['n1','앞축 수','개'],['n2','뒤축 수','개'],['P0','공차 앞축 하중 (합)','t'],['Q0','공차 뒤축 하중 (합)','t'],
+    ['WB2','앞축 그룹 중심에서 뒤축 그룹 중심까지','m'],['b2','적재함 앞끝 위치 (앞축 중심 기준, 뒤쪽이 +)','m'],['D2','적재함 길이','m'],
+    ['gap','트럭 적재함 끝에서 트레일러 적재함 앞끝까지','m'],
+    ['#','폭과 높이'],
+    ['Bw','적재함 폭','m'],['dh','트럭 적재함 바닥 높이','m'],['dh2','트레일러 적재함 바닥 높이','m'],
+    ['tf','트럭 앞축 윤거','m'],['tr','트럭 뒤축 윤거','m'],['t2','트레일러 윤거','m'],
+    ['hA','트럭 빈 차 무게중심 높이','m'],['hC','트레일러 빈 차 무게중심 높이','m'],
+    ['#','타이어'],
+    ['kf','트럭 앞축 한쪽 타이어 수','개'],['rf','트럭 앞축 타이어 한 개 허용하중','t'],
+    ['kr','트럭 뒤축 한쪽 타이어 수','개'],['rr','트럭 뒤축 타이어 한 개 허용하중','t'],
+    ['k2','트레일러 한쪽 타이어 수','개'],['r2','트레일러 타이어 한 개 허용하중','t'],
+    ['#','가변축: 축별 분담 비중 (앞에서부터)'],
+    ['sh','R','트럭 뒤축'],['sh','Q','트레일러 뒤축'],
+    ['#',SPR],
+    ['sF','트럭 앞축','t/cm'],['sR','트럭 뒤축','t/cm'],['sP','트레일러 앞축','t/cm'],['sQ','트레일러 뒤축','t/cm']
+  ]
+};
+const AXN=new Set(['nf','nr','nt','n1','n2']),TIN=new Set(['kf','kr','kt','k2']);
+const MINV={F0:0.1,R0:0.1,P0:0.1,Q0:0.1,Wt:0.1,WB:0.5,WB2:0.5,L:0.5,D:0.5,D2:0.5,Bw:1,tf:1,tr:1,tt:1,t2:1,rf:0.5,rr:0.5,rt:0.5,r2:0.5,dh:0.3,dh2:0.3,oh:0,gap:0.2,hA:0.2,hB:0.2,hC:0.2,sF:0.01,sR:0.01,sT:0.01,sP:0.01,sQ:0.01,bh:50,bb:20,btf:2,btw:2,fy:100,dyn:1};
+const PILL={ok:'이내',warn:'허용오차',over:'초과'};
+const MDESC={
+  equal:'같은 그룹의 축들이 짐을 나눠 받는다고 봅니다. 에어 서스펜션이 공기를 같이 쓰거나 이퀄라이저가 있는 차가 여기에 들고, 대부분의 트랙터와 트레일러가 그렇습니다. 잘 모르면 이대로 두세요. 좌우는 화물이 치우친 만큼의 기울이는 힘이 앞뒤 하중과 같은 비율로 각 축에 간다고 봅니다.',
+  fem:'축마다 스프링이 따로 움직인다고 보고, 차대를 휘는 보로 나눠 유한요소법으로 풉니다. 킹핀은 핀으로 넣습니다. 화물은 바닥에 닿는 길이만큼 펴서 싣기 때문에 같은 무게라도 길게 닿으면 덜 휩니다. 프레임이 휘면서 화물에 가까운 축이 더 받는 것까지 나옵니다. 이퀄라이저가 없는 판스프링 차에 맞습니다. 빈 차 하중은 입력값 그대로 두고 화물로 늘어나는 하중만 풉니다. 단면과 강성 값은 예시입니다.',
+  spring:''
+};
+const LS='axlecalc.saved.v1';
+const $=id=>document.getElementById(id);
+const f1=x=>x.toFixed(1),f2=x=>x.toFixed(2);
+const clone=o=>JSON.parse(JSON.stringify(o));
+const esc=t=>String(t).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+let st,yaw=325,geo={k:30},last=null,calE={},calL={},saved=[];
+
+function fixV(k,x){
+  if(AXN.has(k))return Math.min(4,Math.max(1,Math.round(x)));
+  if(TIN.has(k))return Math.min(2,Math.max(1,Math.round(x)));
+  if(k==='bn')return Math.min(4,Math.max(1,Math.round(x)));
+  if(k in MINV&&x<MINV[k])return null;
+  return x;
+}
+function cleanCargo(c){
+  if(!c||typeof c!=='object')return null;
+  const n=(x,d,min)=>{x=x===null||x===''?NaN:+x;return isFinite(x)&&(min==null||x>=min)?x:d;};
+  return{kind:['box','track','wheel'].includes(c.kind)?c.kind:'box',w:n(c.w,1,0),len:n(c.len,1,0.1),wid:n(c.wid,1,0.1),hgt:n(c.hgt,1,0.1),d:n(c.d,0,0),y:n(c.y,0),
+    on:c.on===1?1:0,cg:Math.min(0.8,Math.max(0.2,n(c.cg,0.5))),flip:!!c.flip,hz:n(c.hz,null,0),fa:n(c.fa,0,0),ra:n(c.ra,0,0),wb:n(c.wb,0,0),fo:n(c.fo,0,0),ext:n(c.ext,0,0),rear:n(c.rear,0,0),
+    shape:['exc','excw'].includes(c.shape)?c.shape:'',name:typeof c.name==='string'?c.name.slice(0,40):'',eq:EQUIP.some(q=>q.id===c.eq)?c.eq:''};
+}
+function cleanEntry(o){
+  if(!o||typeof o!=='object'||!o.v||typeof o.v!=='object')return null;
+  const kind=o.v.kind;
+  if(!['semi','rigid','full'].includes(kind))return null;
+  const base=PRESETS[kind==='semi'?'flat3':kind==='rigid'?'cargo3':'full'],v={kind};
+  for(const k in base.v){
+    if(k==='kind')continue;
+    const raw=o.v[k],x=raw===null||raw===''||raw===undefined?NaN:+raw,y=isFinite(x)?fixV(k,x):null;
+    v[k]=y==null?base.v[k]:y;
+  }
+  v.sh={};
+  if(o.v.sh&&typeof o.v.sh==='object')for(const id of['F','R','T','P','Q'])if(Array.isArray(o.v.sh[id]))v.sh[id]=o.v.sh[id].slice(0,4).map(x=>{x=+x;return isFinite(x)&&x>=0?x:1;});
+  let cargo=(Array.isArray(o.cargo)?o.cargo:[]).slice(0,4).map(cleanCargo).filter(Boolean);
+  if(!cargo.length)cargo=clone(base.cargo);
+  if(kind!=='full')cargo.forEach(c=>{c.on=0;});
+  const brand=BRANDS.some(b=>b.id===o.brand&&b.kind===kind)?o.brand:'';
+  return{name:String(o.name==null?'이름 없음':o.name).slice(0,40),v,cargo,method:['spring','fem'].includes(o.method)?'fem':'equal',brand};
+}
+function setState(e){
+  st={v:clone(e.v),cargo:clone(e.cargo),method:e.method||'equal',brand:e.brand||'',key:e.key||''};
+  calE={};calL={};
+  st.cargo.forEach(c=>{norm(c);clampCargo(c);});
+  $('opt-msg').textContent='';$('cal-msg').textContent='';
+  renderMethod();renderBrand();renderSpecs();renderCal();renderCargo();update();
+}
+function load(key){
+  if(key.indexOf('my:')===0){const e=saved[+key.slice(3)];if(e)setState(e);return;}
+  setState({...PRESETS[key],key});
+}
+function renderBrand(){
+  const sel=$('brand'),list=BRANDS.filter(b=>b.kind===st.v.kind),groups={};
+  sel.textContent='';
+  const o0=document.createElement('option');
+  o0.value='';o0.textContent=list.length?'예시 제원 (브랜드 선택 안 함)':'이 차량 유형은 아직 브랜드 제원이 없습니다';
+  sel.append(o0);
+  for(const b of list){
+    if(!groups[b.brand]){groups[b.brand]=document.createElement('optgroup');groups[b.brand].label=b.brand;sel.append(groups[b.brand]);}
+    const o=document.createElement('option');
+    o.value=b.id;o.textContent=b.name;groups[b.brand].append(o);
+  }
+  sel.disabled=!list.length;
+  if(!list.some(b=>b.id===st.brand))st.brand='';
+  sel.value=st.brand;
+  renderBrandNote();
+}
+function renderBrandNote(){
+  const el=$('brand-note'),b=BRANDS.find(x=>x.id===st.brand);
+  el.textContent='';
+  el.hidden=!b;
+  if(!b)return;
+  const line=(label,text,cls)=>{
+    if(!text)return;
+    const p=document.createElement('p'),s=document.createElement('b');
+    if(cls)p.className=cls;
+    s.textContent=label+' ';p.append(s,document.createTextNode(text));el.append(p);
+  };
+  line('주의',b.warn,'pw');
+  line('자료에 있는 값',b.official);
+  line('계산해 넣은 값',b.derived);
+  line('가정한 값',b.assumed);
+  const p=document.createElement('p'),s=document.createElement('b');
+  s.textContent='출처 ';p.append(s);
+  b.src.forEach(([t,u],i)=>{
+    const a=document.createElement('a');
+    a.href=u;a.textContent=t;
+    if(i)p.append(document.createTextNode(', '));
+    p.append(a);
+  });
+  el.append(p);
+}
+function deckOf(c){const d=decksOf(st.v);return d[Math.min(d.length-1,c.on||0)];}
+function norm(c){if(c.kind==='wheel')c.w=c.fa+c.ra;}
+function maxD(c){return Math.max(0,Math.floor((deckOf(c).D-c.len)*20+1e-9)/20);}
+function maxY(c){return Math.max(0,Math.floor((st.v.Bw-c.wid)/2*20+1e-9)/20);}
+function yText(y){return Math.abs(y)<0.001?'가운데':(y>0?'오른쪽으로 ':'왼쪽으로 ')+f2(Math.abs(y))+' m';}
+function cgText(g){const p=Math.round((g-0.5)*100);return p===0?'가운데':(p<0?'앞쪽으로 ':'뒤쪽으로 ')+Math.abs(p)+'%';}
+function clampCargo(c){c.d=Math.min(Math.max(0,c.d),maxD(c));const m=maxY(c);c.y=Math.min(Math.max(-m,c.y),m);}
+
+function renderMethod(){
+  $('m-equal').setAttribute('aria-pressed',st.method==='equal');
+  $('m-fem').setAttribute('aria-pressed',st.method==='fem');
+}
+function renderSpecs(){
+  $('spec-fields').innerHTML=FIELDS[st.v.kind].map(f=>{
+    if(f[0]==='#')return `<h3>${f[1]}</h3>`;
+    if(f[0]==='sh')return `<span>${f[2]}</span><span class="shares" id="sh-${f[1]}"></span>`;
+    const k=f[0];
+    return `<label for="spec-${k}">${f[1]}</label><span class="inp"><input id="spec-${k}" data-k="${k}" type="number" inputmode="decimal" step="${AXN.has(k)||TIN.has(k)?1:0.01}" value="${st.v[k]}"><i>${f[2]}</i></span>`;
+  }).join('');
+  $('sec-fields').innerHTML=SEC.map(([k,label,unit,step])=>`<label for="spec-${k}">${label}</label><span class="inp"><input id="spec-${k}" data-k="${k}" type="number" inputmode="decimal" step="${step}" value="${st.v[k]}"><i>${unit}</i></span>`).join('');
+  renderShares();
+}
+function renderShares(){
+  for(const g of groupsOf(st.v)){
+    const el=$('sh-'+g.id);
+    if(!el)continue;
+    el.innerHTML=g.sh.map((w,i)=>`<input id="sh-${g.id}-${i}" data-sh="${g.id}" data-i="${i}" type="number" inputmode="decimal" min="0" step="0.1" value="${w}" aria-label="${g.pre}${g.first+i}축 분담 비중">`).join('');
+  }
+}
+function renderCal(){
+  const G=groupsOf(st.v);
+  const row=(p,g)=>{const val=(p==='e'?calE:calL)[g.id];return `<label for="cal-${p}-${g.id}">${g.label} 합</label><span class="inp"><input id="cal-${p}-${g.id}" data-cal="${p}" data-g="${g.id}" type="number" inputmode="decimal" min="0" step="0.01" value="${val==null?'':val}"><i>t</i></span>`;};
+  $('cal-empty').innerHTML=G.map(g=>row('e',g)).join('');
+  $('cal-loaded').innerHTML=G.map(g=>row('l',g)).join('');
+}
+function renderCalDiff(res){
+  const rows=res.groups.filter(g=>calL[g.id]!=null).map(g=>{
+    let sum=0;
+    for(const a of res.axles)if(a.gid===g.id)sum+=a.load;
+    const m=calL[g.id],d=sum-m,p=m>0?Math.round(d/m*100):0,big=Math.abs(p)>=10;
+    return `<div class="r"><span>${g.label}</span><b class="num">${f2(sum)}</b><b class="num">${f2(m)}</b><b class="num${big?' x-over':''}">${d>=0?'+':''}${f2(d)}</b><em class="pill ${big?'p-over':'p-ok'}">${p>=0?'+':''}${p}%</em></div>`;
+  });
+  $('cal-diff').innerHTML=rows.length?'<div class="r r-h"><span>그룹</span><span>계산</span><span>실측</span><span>차이</span><span>비율</span></div>'+rows.join(''):'';
+}
+function cell(i,f,label,unit,val,extra){
+  return `<label class="cell"><span>${label}</span><span class="inp"><input id="cargo-${f}-${i}" data-f="${f}" type="number" inputmode="decimal" step="0.1" value="${val}"${extra||''}><i>${unit}</i></span></label>`;
+}
+function renderCargo(){
+  const full=st.v.kind==='full',opt=(val,cur,label)=>`<option value="${val}"${String(cur)===String(val)?' selected':''}>${label}</option>`;
+  $('cargo-list').innerHTML=st.cargo.map((c,i)=>{
+    const my=maxY(c);
+    let f=c.kind==='wheel'
+      ?cell(i,'fa','앞축 무게','t',c.fa)+cell(i,'ra','뒤축 무게','t',c.ra)+cell(i,'wb','장비 축거','m',c.wb)+cell(i,'fo','앞끝에서 앞축까지','m',c.fo)+cell(i,'len','전체 길이','m',c.len)
+      :cell(i,'w','무게','t',c.w)+cell(i,'len',c.kind==='track'?'접지 길이':'길이','m',c.len);
+    f+=cell(i,'wid','폭','m',c.wid)+cell(i,'hgt','높이','m',c.hgt);
+    if(c.kind==='track')f+=cell(i,'ext','앞으로 나온 길이 (붐)','m',c.ext)+cell(i,'rear','뒤로 나온 길이','m',c.rear);
+    f+=cell(i,'hz','무게중심 높이 (바닥에서)','m',c.hz==null?'':c.hz,` placeholder="${f2(c.hgt/2)}"`);
+    return `<div class="cargo" data-i="${i}">
+    <div class="c-head"><b>${i+1}번${c.name?' '+esc(c.name):''}</b>
+      <select id="cargo-kind-${i}" data-s="kind" aria-label="${i+1}번 종류">${opt('box',c.kind,'일반 화물')}${opt('track',c.kind,'장비 (무게중심 지정)')}${opt('wheel',c.kind,'장비 (축 무게로 계산)')}</select>
+      ${full?`<select id="cargo-on-${i}" data-s="on" aria-label="${i+1}번 싣는 곳">${opt(0,c.on,'트럭에')}${opt(1,c.on,'트레일러에')}</select>`:''}
+      ${st.cargo.length>1?`<button type="button" class="btn link" data-act="del" aria-label="${i+1}번 삭제">삭제</button>`:''}
+    </div>
+    <div class="c-grid">${f}</div>
+    <p class="c-info" id="cargo-info-${i}"></p>
+    <p class="c-info" id="cargo-src-${i}" hidden></p>
+    ${c.kind==='track'?`<label class="pos" for="cargo-cg-${i}">무게중심: <output id="cargo-cgv-${i}"></output></label><input id="cargo-cg-${i}" data-f="cg" type="range" min="0.2" max="0.8" step="0.01" value="${c.cg}">`:''}
+    ${c.kind!=='box'?`<label class="chk"><input type="checkbox" id="cargo-flip-${i}" data-s="flip"${c.flip?' checked':''}>앞뒤를 돌려 싣기</label>`:''}
+    <label class="pos" for="cargo-d-${i}">앞뒤: 적재함 앞끝에서 <output id="cargo-dv-${i}" class="num"></output> m 뒤</label>
+    <div class="nudge"><button type="button" data-n="d" data-s="-0.1" aria-label="${i+1}번 짐을 앞으로 10 cm">◀ 앞</button><input id="cargo-d-${i}" data-f="d" type="range" min="0" max="${maxD(c)}" step="0.05" value="${c.d}"><button type="button" data-n="d" data-s="0.1" aria-label="${i+1}번 짐을 뒤로 10 cm">뒤 ▶</button></div>
+    <label class="pos" for="cargo-y-${i}">좌우: <output id="cargo-yv-${i}"></output></label>
+    <div class="nudge"><button type="button" data-n="y" data-s="-0.05" aria-label="${i+1}번 짐을 왼쪽으로 5 cm">◀ 왼쪽</button><input id="cargo-y-${i}" data-f="y" type="range" min="${-my}" max="${my}" step="0.05" value="${c.y}"${my===0?' disabled':''}><button type="button" data-n="y" data-s="0.05" aria-label="${i+1}번 짐을 오른쪽으로 5 cm">오른쪽 ▶</button></div>
+  </div>`;}).join('');
+  st.cargo.forEach((c,i)=>syncCargo(i));
+  $('add-cargo').disabled=st.cargo.length>=4;
+}
+function syncCargo(i,skip){
+  const c=st.cargo[i],rd=$('cargo-d-'+i),ry=$('cargo-y-'+i),my=maxY(c);
+  rd.max=maxD(c);ry.min=-my;ry.max=my;ry.disabled=my===0;
+  if(rd!==skip)rd.value=c.d;
+  if(ry!==skip)ry.value=c.y;
+  $('cargo-dv-'+i).textContent=f2(c.d);
+  $('cargo-yv-'+i).textContent=yText(c.y);
+  const press=`바닥 압력 ${f2(c.w/(c.len*c.wid))} t/m²`;
+  $('cargo-info-'+i).textContent=c.kind==='wheel'?`무게 ${f2(c.w)} t, 무게중심은 실린 방향 기준 앞끝에서 ${f2(c.len*cgOf(c))} m`:press;
+  const cv=$('cargo-cgv-'+i);
+  if(cv)cv.textContent=cgText(c.cg);
+  const hz=$('cargo-hz-'+i);
+  if(hz)hz.placeholder=f2(c.hgt/2);
+  const se=$('cargo-src-'+i),q=EQUIP.find(x=>x.id===c.eq);
+  if(se){
+    se.textContent='';se.hidden=!q;
+    if(q){const a=document.createElement('a');a.href=q.src;a.textContent='디벨론 제품 페이지';se.append('무게와 전장, 전폭, 전고 출처: ',a);}
+  }
+}
+// 장비 모양: 바닥에 닿는 부분(궤도나 바퀴), 몸체, 운전실, 붐, 암. a는 닿는 부분 앞끝의 위치, 높이는 적재함 바닥 기준
+function equipParts(c,a){
+  const L=c.len,W=c.wid,H=c.hgt,e=c.ext||0,r=c.rear||0,wheel=c.shape==='excw';
+  const X=(t0,t1)=>c.flip?[a+L-t1,a+L-t0]:[a+t0,a+t1];
+  const rw=Math.min(0.55,0.2*H),th=wheel?rw*1.5:Math.min(1,0.25*H),tw=Math.max(0.12,0.2*W);
+  const B=(t0,t1,y0,y1,z0,z1,cls,unit)=>{const x=X(t0,t1);return{x0:x[0],x1:x[1],y0:c.y+y0,y1:c.y+y1,z0,z1,cls,unit};};
+  const o={low:[],up:[],wheels:[]};
+  if(wheel){
+    o.low.push(B(0.05*L,0.95*L,-0.3*W,0.3*W,rw*0.6,rw*1.5,'c-frame'));
+    for(const t of[0.18*L,0.82*L])for(const sd of[-1,1])o.wheels.push({x:X(t,t)[0],y:c.y+sd*(W/2-0.15),r:rw});
+  }else{
+    o.low.push(B(0,L,-W/2,-W/2+tw,0,th,'c-tire'),B(0,L,W/2-tw,W/2,0,th,'c-tire'));
+  }
+  o.up.push(B(0.25*L,L+r,-0.45*W,0.45*W,th,0.62*H,'c-cargo','house'));
+  o.up.push(B(0.25*L,0.55*L,-0.45*W,-0.05*W,0.62*H,0.92*H,'c-cargo','house'));
+  if(e>0.05){
+    o.up.push(B(-0.86*e,0.3*L,-0.1*W,0.1*W,0.5*H,0.7*H,'c-cargo','boom'));
+    o.up.push(B(-e,-0.84*e,-0.12*W,0.12*W,0.02*H,0.7*H,'c-cargo','arm'));
+  }
+  return o;
+}
+function renderVerdict(res){
+  let wa=res.axles[0],wt=res.axles[0];
+  for(const a of res.axles){if(a.load>wa.load)wa=a;if(a.util>wt.util)wt=a;}
+  const aSt=statusOf(wa.load,LIMIT.axle),gSt=statusOf(res.total,LIMIT.gross);
+  const lift=res.axles.some(a=>!a.lifted&&(a.left<-1e-9||a.right<-1e-9)),nose=res.axles.some(a=>a.load<-1e-9);
+  const d=res.dims,is=[];
+  if(aSt!=='ok')is.push([aSt,`${wa.label}에 ${f2(wa.load)} t가 걸립니다. 축하중 기준은 10 t입니다.`]);
+  if(gSt!=='ok')is.push([gSt,`총중량이 ${f2(res.total)} t입니다. 기준은 40 t입니다.`]);
+  const tireOver=wt.util>1+1e-9;
+  if(tireOver)is.push(['over',`${wt.label} ${wt.right>wt.left?'오른쪽':'왼쪽'} 타이어에 한 개당 ${f2(wt.tire)} t가 걸립니다. 허용하중 ${f2(wt.rating)} t를 넘습니다.`]);
+  if(nose)is.push(['over','축이 들리는 배치입니다. 화물을 받침 사이로 옮기세요.']);
+  else if(lift)is.push(['over','한쪽 바퀴가 뜨는 배치입니다. 화물을 가운데로 옮기세요.']);
+  const dimOver=[];
+  if(d.width>LIMIT.width+1e-9)dimOver.push(`폭이 ${f2(d.width)} m입니다. 제한은 2.5 m입니다.`);
+  if(d.height>LIMIT.height+1e-9)dimOver.push(`높이가 ${f2(d.height)} m입니다. 제한은 4.0 m입니다.`);
+  if(d.length>LIMIT.length+1e-9)dimOver.push(`길이가 ${f2(d.length)} m입니다. 제한은 16.7 m입니다.`);
+  dimOver.forEach(t=>is.push(['over',t]));
+  const rSt=res.srt<LIMIT.srt?'over':(res.srt<LIMIT.srtWarn?'warn':'ok');
+  if(rSt==='over')is.push(['over',`전복 한계가 ${f2(res.srt)} g입니다. 참고 기준 0.35 g보다 낮습니다.`]);
+  if(rSt==='warn')is.push(['warn',`전복 한계가 ${f2(res.srt)} g입니다. 딱딱한 차로 본 값이라 실제는 더 낮습니다.`]);
+  const lap=st.cargo.some((c,i)=>overlaps(st.cargo,i,c.d,c.y));
+  if(lap)is.push(['warn','화물끼리 겹쳐 있습니다.']);
+  const wOver=aSt==='over'||gSt==='over',wWarn=aSt==='warn'||gSt==='warn';
+  let s,head;
+  if(wOver){s='over';head='과적입니다';}
+  else if(tireOver||lift||nose){s='over';head='바퀴가 버티지 못합니다';}
+  else if(dimOver.length){s='over';head='크기 제한을 넘습니다';}
+  else if(rSt==='over'){s='over';head='넘어질 위험이 큽니다';}
+  else if(wWarn){s='warn';head='기준은 넘고 허용오차 안입니다';}
+  else if(rSt==='warn'){s='warn';head='기준 이내, 전복에 주의';}
+  else if(lap){s='warn';head='화물이 겹칩니다';}
+  else{s='ok';head='기준 이내입니다';}
+  if(wWarn&&!wOver)is.push(['warn','단속에서는 10%까지 허용하지만 계근 오차를 생각하면 여유가 없습니다.']);
+  if(!is.length)is.push(['ok',`축하중, 총중량, 타이어, 크기가 모두 기준 안입니다. 가장 많이 걸리는 곳은 ${wa.label}이고 ${f2(wa.load)} t입니다.`]);
+  $('bar').dataset.st=s;
+  $('bar-head').textContent=head;
+  $('bar-nums').textContent=`최대 축 ${f2(wa.load)} t, 타이어 ${Math.round(wt.util*100)}%`;
+  $('issues').innerHTML=is.map(([q,t])=>`<li class="i-${q}">${t}</li>`).join('');
+  $('verd').textContent='종합 판정: '+head;$('verd').dataset.st=s;
+  $('d-width').textContent=f2(d.width);$('dx-width').dataset.st=d.width>LIMIT.width+1e-9?'over':'ok';
+  $('d-height').textContent=f2(d.height);$('dx-height').dataset.st=d.height>LIMIT.height+1e-9?'over':'ok';
+  $('d-length').textContent=f2(d.length);$('dx-length').dataset.st=d.length>LIMIT.length+1e-9?'over':'ok';
+  $('r-srt').textContent=isFinite(res.srt)?f2(res.srt):'-';$('rx-srt').dataset.st=rSt;
+  $('r-ang').textContent=isFinite(res.srt)?Math.round(Math.atan(Math.max(0,res.srt))*180/Math.PI):'-';
+  $('r-h').textContent=res.roll?f2(res.roll.h):'-';
+  const back=st.method===res.method?'':res.method==='spring'?' 지금은 프레임 해석이 풀리지 않아 스프링 방식으로 계산했습니다.':' 지금은 강성 값으로 풀 수 없어 균등 분배로 계산했습니다.';
+  $('m-desc').textContent=MDESC[st.method]+back;
+}
+const heat=r=>`color-mix(in oklab,var(--over) ${Math.round(100*Math.min(1,Math.max(0,r)))}%,var(--line))`;
+function render3D(res,fd){
+  const v=st.v,W=360,H=230,th=yaw*Math.PI/180,sn=Math.sin(th),cs=Math.cos(th),ph=28*Math.PI/180,cph=Math.cos(ph),sph=Math.sin(ph);
+  const cx=(res.front+res.tail)/2,span=res.tail-res.front;
+  const P=(x,y,z)=>{const u=(x-cx)*cs+y*sn,w=-(x-cx)*sn+y*cs;return[u,-(z*cph+w*sph)];};
+  const polys=[],add=(pts,cls,fill)=>polys.push([pts,cls,fill]);
+  const boxp=(x0,x1,y0,y1,z0,z1,cls,fill)=>{
+    const xs=sn>0?x1:x0,ys=cs>0?y0:y1;
+    const fx=[P(xs,y0,z0),P(xs,y1,z0),P(xs,y1,z1),P(xs,y0,z1)];
+    const fy=[P(x0,ys,z0),P(x1,ys,z0),P(x1,ys,z1),P(x0,ys,z1)];
+    const ft=[P(x0,y0,z1),P(x1,y0,z1),P(x1,y1,z1),P(x0,y1,z1)];
+    add(fx,'p3 '+cls,fill);add(fx,'sh');add(fy,'p3 '+cls,fill);add(ft,'p3 '+cls,fill);add(ft,'hi');
+  };
+  const disc=(x,y,r,z)=>{const p=[];for(let i=0;i<16;i++){const a=i/8*Math.PI;p.push(P(x+r*Math.cos(a),y,z+r*Math.sin(a)));}return p;};
+  const wheel=e=>{
+    const a=e.a,wd=a.tires*0.3,yc=e.side*a.track/2,yFar=cs>0?yc+wd/2:yc-wd/2,yNear=cs>0?yc-wd/2:yc+wd/2,z=a.lifted?0.7:0.5;
+    for(let i=0;i<=3;i++)add(disc(a.x,yFar+(yNear-yFar)*i/3,0.5,z),'c-tire');
+    add(disc(a.x,yNear,0.5,z),'p3 c-tire');
+    add(disc(a.x,yNear,0.3,z),a.lifted?'c-frame':'q-'+wheelState(a,e.side<0?a.left:a.right));
+  };
+  add([P(res.front-0.6,-1.9,0),P(res.tail+0.6,-1.9,0),P(res.tail+0.6,1.9,0),P(res.front-0.6,1.9,0)],'g-ground');
+  const ends=[];
+  for(const a of res.axles)for(const side of[-1,1])ends.push({a,side});
+  const dir=(p,q)=>sn>0?p-q:q-p,far=cs>0?1:-1;
+  ends.filter(e=>e.side===far).sort((p,q)=>dir(p.a.x,q.a.x)).forEach(wheel);
+  res.frames.slice().sort((p,q)=>dir(p.x0,q.x0)).forEach(f=>boxp(f.x0,f.x1,-f.w,f.w,0.7,0.95,'c-frame'));
+  ends.filter(e=>e.side!==far).sort((p,q)=>dir(p.a.x,q.a.x)).forEach(wheel);
+  const cab=()=>boxp(res.front,res.first+0.8,-1.22,1.22,0.9,3.0,'c-cab');
+  if(sn>0)cab();
+  res.decks.map((d,i)=>i).sort((p,q)=>dir(res.decks[p].x0,res.decks[q].x0)).forEach(di=>{
+    const dk=res.decks[di];
+    // 적재함 바닥판을 0.6 m쯤씩 잘라 그 자리 프레임의 응력 비율로 칠한다
+    const fb=fd?fd.bodies.find(x=>x.id===dk.body&&x.main):null;
+    res.parts.filter(p=>p.deck===di).sort((p,q)=>dir(p.x0,q.x0)).forEach(p=>{
+      if(!fb){boxp(p.x0,p.x1,-v.Bw/2,v.Bw/2,p.z0,p.z1,'c-deck');return;}
+      const n=Math.max(1,Math.round((p.x1-p.x0)/0.6)),segs=[];
+      for(let i=0;i<n;i++)segs.push([p.x0+(p.x1-p.x0)*i/n,p.x0+(p.x1-p.x0)*(i+1)/n]);
+      segs.sort((a,c)=>dir(a[0],c[0])).forEach(([a,c])=>{
+        let r=0;
+        for(let i=0;i<fb.xs.length;i++)if(fb.xs[i]>=a-0.03&&fb.xs[i]<=c+0.03&&fb.ratio[i]>r)r=fb.ratio[i];
+        boxp(a,c,-v.Bw/2,v.Bw/2,p.z0,p.z1,'c-deck',heat(r));
+      });
+    });
+    st.cargo.filter(c=>Math.min(res.decks.length-1,c.on||0)===di).map(c=>({c,w:-(dk.x0+c.d+c.len/2-cx)*sn+c.y*cs})).sort((p,q)=>q.w-p.w)
+      .forEach(({c})=>{
+        const a=dk.x0+c.d,z=dk.dh;
+        if(!c.shape){boxp(a,a+c.len,c.y-c.wid/2,c.y+c.wid/2,z,z+c.hgt,'c-cargo');return;}
+        const p=equipParts(c,a),units={};
+        p.low.slice().sort((m,n)=>cs>0?n.y0-m.y0:m.y0-n.y0).forEach(b=>boxp(b.x0,b.x1,b.y0,b.y1,z+b.z0,z+b.z1,b.cls));
+        p.wheels.slice().sort((m,n)=>cs>0?n.y-m.y:m.y-n.y).forEach(w=>{for(let i=-1;i<=1;i++)add(disc(w.x,w.y+i*0.12,w.r,z+w.r),'c-tire');});
+        p.up.forEach(b=>{(units[b.unit]=units[b.unit]||[]).push(b);});
+        Object.values(units).map(u=>({u,w:-((u[0].x0+u[0].x1)/2-cx)*sn+(u[0].y0+u[0].y1)/2*cs})).sort((m,n)=>n.w-m.w)
+          .forEach(({u})=>u.forEach(b=>boxp(b.x0,b.x1,b.y0,b.y1,z+b.z0,z+b.z1,b.cls)));
+      });
+  });
+  if(sn<=0)cab();
+  const hmax=Math.max(3.2,res.dims.height)+0.2;
+  const s=Math.min((W-16)/Math.hypot(span+1.2,3.8),(H-16)/(hmax*cph+(span+1.2)*sph));
+  let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;
+  for(const[pts]of polys)for(const[x,y]of pts){if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;}
+  const ox=W/2-(x0+x1)/2*s,oy=H/2-(y0+y1)/2*s;
+  $('view3d').innerHTML=polys.map(([pts,cls,fill])=>`<polygon class="${cls}"${fill?` style="fill:${fill}"`:''} points="${pts.map(([x,y])=>(x*s+ox).toFixed(1)+','+(y*s+oy).toFixed(1)).join(' ')}"/>`).join('');
+}
+function renderTop(res){
+  const v=st.v,W=360,cx=180,span=res.tail-res.front,k=Math.min(36,560/span),top=24,H=top+span*k+12;
+  const SX=y=>cx+y*k,SY=x=>top+(x-res.front)*k;
+  const R=(x0,x1,y0,y1,cls,rx,extra)=>`<rect class="${cls}" x="${SX(y0).toFixed(1)}" y="${SY(x0).toFixed(1)}" width="${((y1-y0)*k).toFixed(1)}" height="${Math.max(0,(x1-x0)*k).toFixed(1)}" rx="${rx}"${extra||''}/>`;
+  let s=`<text class="t-side" x="${cx}" y="13" text-anchor="middle">앞</text><text class="t-side" x="${(SX(-1.3)-8).toFixed(1)}" y="13" text-anchor="end">왼쪽</text><text class="t-side" x="${(SX(1.3)+8).toFixed(1)}" y="13">오른쪽</text>`;
+  for(const f of res.frames)s+=R(f.x0,f.x1,-f.w,f.w,'t-cab',2);
+  s+=R(res.front,res.first+0.8,-1.22,1.22,'t-cab',6);
+  for(const p of res.parts)s+=R(p.x0,p.x1,-v.Bw/2,v.Bw/2,p.well?'t-deck':'t-deck t-aux',2);
+  if(res.xk!=null)s+=`<circle class="t-pin" cx="${cx}" cy="${SY(res.xk).toFixed(1)}" r="3"/>`;
+  for(const a of res.axles){
+    const ww=a.tires*0.3,half=a.track/2,edge=Math.max(v.Bw/2,half+ww/2),ty=(SY(a.x)+4).toFixed(1);
+    for(const side of[-1,1]){
+      const val=side<0?a.left:a.right,q=wheelState(a,val);
+      s+=R(a.x-0.5,a.x+0.5,side*half-ww/2,side*half+ww/2,a.lifted?'t-wheel t-cab':'t-wheel q-'+q,3);
+      s+=`<text class="t-load ${a.lifted?'t-ax':'q-'+q}" x="${(SX(side*edge)+side*8).toFixed(1)}" y="${ty}" text-anchor="${side<0?'end':'start'}">${a.lifted?'올림':f1(val)}</text>`;
+    }
+    const qa=a.load<-1e-9?'over':statusOf(a.load,LIMIT.axle);
+    s+=`<text class="t-sum q-${qa}" x="6" y="${ty}">합 ${f1(a.load)}</text>`;
+    s+=`<text class="t-ax" x="354" y="${ty}" text-anchor="end">${a.label}</text>`;
+  }
+  st.cargo.forEach((c,i)=>{
+    const dk=res.decks[Math.min(res.decks.length-1,c.on||0)],a=dk.x0+c.d;
+    const ep=c.shape?equipParts(c,a):null;
+    if(ep)for(const b of ep.up)s+=R(b.x0,b.x1,b.y0,b.y1,'t-eq',2);
+    s+=R(a,a+c.len,c.y-c.wid/2,c.y+c.wid/2,'t-cargo',3,` data-i="${i}"`);
+    if(ep){
+      for(const b of ep.low)if(b.cls==='c-tire')s+=R(b.x0,b.x1,b.y0,b.y1,'t-trk',1);
+      for(const w of ep.wheels)s+=R(w.x-w.r,w.x+w.r,w.y-0.12,w.y+0.12,'t-trk',1);
+    }
+    s+=`<text class="t-cargo-n" x="${SX(c.y).toFixed(1)}" y="${(c.len*k>30?SY(a)+16:SY(a+c.len/2)+5).toFixed(1)}">${i+1}</text>`;
+    if(c.kind!=='box'){
+      const gx=SX(c.y).toFixed(1),gy=SY(a+c.len*cgOf(c)).toFixed(1);
+      s+=`<circle class="t-cg" cx="${gx}" cy="${gy}" r="5"/><path class="t-cg" d="M${gx} ${gy}m-8 0h16m-8 -8v16"/>`;
+    }
+  });
+  const el=$('top');
+  el.setAttribute('viewBox',`0 0 ${W} ${Math.round(H)}`);
+  el.innerHTML=s;
+  geo={k};
+}
+function renderRows(res){
+  const cl=q=>q==='ok'?'':' x-'+q,num=(x,c)=>`<b class="num${c||''}">${f2(x)}</b>`;
+  let h='<div class="r r-h"><span>축</span><span>공차</span><span>화물</span><span>합계</span><span>여유</span><span>판정</span></div>';
+  for(const g of res.groups){
+    const list=res.axles.filter(a=>a.gid===g.id);
+    let sum=0,inc=0;
+    for(const a of list){
+      sum+=a.load;inc+=a.inc;
+      if(a.lifted){h+=`<div class="r"><span>${a.label}</span><b></b><b></b>${num(0)}<b></b><em class="pill p-ok">올림</em></div>`;continue;}
+      const q=a.load<-1e-9?'over':statusOf(a.load,LIMIT.axle),tq=a.util>1+1e-9?'x-over':'',m=LIMIT.axle-a.load;
+      h+=`<div class="r"><span>${a.label}</span>${num(a.load-a.inc)}${num(a.inc)}${num(a.load)}${num(m,m<-1e-9?' x-over':'')}<em class="pill p-${q}">${PILL[q]}</em><small class="${tq}">왼쪽 <span class="num${cl(wheelState(a,a.left))}">${f2(a.left)}</span>, 오른쪽 <span class="num${cl(wheelState(a,a.right))}">${f2(a.right)}</span>. 타이어 한 개 최대 ${f2(a.tire)} t, 허용하중 ${f2(a.rating)} t의 ${Math.round(a.util*100)}%</small></div>`;
+    }
+    if(list.length>1)h+=`<div class="r r-g"><span>${g.label} 그룹 합계</span>${num(sum-inc)}${num(inc)}${num(sum)}<b></b><em></em></div>`;
+  }
+  const gq=statusOf(res.total,LIMIT.gross),gm=LIMIT.gross-res.total;
+  h+=`<div class="r r-total"><span>총중량</span>${num(res.total-res.W)}${num(res.W)}${num(res.total)}${num(gm,gm<-1e-9?' x-over':'')}<em class="pill p-${gq}">${PILL[gq]}</em></div>`;
+  if(res.K!=null)h+=`<div class="r"><span>킹핀 하중</span>${num(res.K-res.dK)}${num(res.dK)}${num(res.K)}<b></b><em></em></div>`;
+  $('axle-rows').innerHTML=h;
+}
+// 검토 항목: 표 1과 그림 3이 같이 쓴다
+function checkItems(res){
+  let wa=res.axles[0],wt=res.axles[0];
+  for(const a of res.axles){if(a.load>wa.load)wa=a;if(a.util>wt.util)wt=a;}
+  const d=res.dims,sz=(val,lim)=>val>lim+1e-9?'over':'ok',ok=isFinite(res.srt)&&res.srt>0;
+  return[
+    {name:'총중량',val:f2(res.total)+' t',lim:'40 t',ratio:res.total/LIMIT.gross,q:statusOf(res.total,LIMIT.gross)},
+    {name:'가장 무거운 축',sub:wa.label,val:f2(wa.load)+' t',lim:'10 t',ratio:wa.load/LIMIT.axle,q:statusOf(wa.load,LIMIT.axle)},
+    {name:'타이어 한 개',sub:wt.label+(wt.right>wt.left?' 오른쪽':' 왼쪽'),val:f2(wt.tire)+' t',lim:f2(wt.rating)+' t',ratio:wt.util,q:wt.util>1+1e-9?'over':'ok'},
+    {name:'폭',val:f2(d.width)+' m',lim:'2.5 m',ratio:d.width/LIMIT.width,q:sz(d.width,LIMIT.width)},
+    {name:'높이',val:f2(d.height)+' m',lim:'4.0 m',ratio:d.height/LIMIT.height,q:sz(d.height,LIMIT.height)},
+    {name:'길이',val:f2(d.length)+' m',lim:'16.7 m',ratio:d.length/LIMIT.length,q:sz(d.length,LIMIT.length)},
+    {name:'넘어짐 (참고)',sub:'정적 전복 한계',val:ok?f2(res.srt)+' g':'-',lim:'0.35 g 이상',ratio:ok?LIMIT.srt/res.srt:0,q:res.srt<LIMIT.srt?'over':res.srt<LIMIT.srtWarn?'warn':'ok',ref:true}
+  ];
+}
+// 표제란, 검토 결과표, 계산 근거
+function renderReport(res){
+  const v=st.v,opt=$('preset').selectedOptions[0],b=BRANDS.find(x=>x.id===st.brand);
+  const axles=v.kind==='semi'?`트랙터 ${v.nf+v.nr}축 + 트레일러 ${v.nt}축`:v.kind==='full'?`트럭 ${v.nf+v.nr}축 + 풀트레일러 ${v.n1+v.n2}축`:`${v.nf+v.nr}축 (앞 ${v.nf}, 뒤 ${v.nr})`;
+  const cargo=st.cargo.map((c,i)=>`${i+1}번 ${c.name?esc(c.name):c.kind==='box'?'일반 화물':'장비'} ${f2(wOf(c))} t`).join(', ');
+  const rows=[
+    ['차량',esc(opt?opt.textContent:'')+', '+axles+(b?', '+esc(b.brand+' '+b.name):'')],
+    ['짐',cargo?cargo+`. 합계 ${f2(res.W)} t`:'없음'],
+    ['제원',b?'브랜드 자료에 있는 값과 가정값을 함께 씀. 위의 출처 표시를 확인':'예시 제원. 실제 차의 제원표와 계근값으로 바꾸면 정확해짐'],
+    ['적용 기준','도로법 제77조, 시행령 제79조. 축하중 10 t, 총중량 40 t, 폭 2.5 m, 높이 4.0 m, 길이 16.7 m'],
+    ['계산 방식',res.method==='fem'?'평지에 선 차. 차대는 보 요소 유한요소 해석, 축은 따로 움직이는 스프링':'평지에 선 차의 힘과 모멘트 평형. 같은 그룹의 축은 분담 비중대로 나눠 받음'],
+    ['계산일',new Date().toLocaleDateString('ko-KR')]
+  ];
+  $('tb').innerHTML=rows.map(([k,t])=>`<dt>${k}</dt><dd>${t}</dd>`).join('');
+  $('chk').innerHTML='<div class="cr ch"><span>항목</span><span>계산값</span><span>기준</span><span>비율</span><span>판정</span></div>'+checkItems(res).map(it=>
+    `<div class="cr"><span>${it.name}${it.sub?`<small>${it.sub}</small>`:''}</span><b>${it.val}</b><b>${it.lim}</b><b>${Math.round(it.ratio*100)}%</b><em class="pill p-${it.q}">${it.q==='warn'&&it.ref?'주의':PILL[it.q]}</em></div>`).join('');
+  const eq=res.method==='equal';
+  $('basis-note').textContent=eq?'지렛대 원리(힘과 모멘트의 평형)로 푼 과정입니다. 합계가 표 2의 그룹 합계와 같습니다. 거리는 m, 무게는 t입니다.':'지금은 "축마다 따로" 방식이라 유한요소 해석으로 풀었고, 식 몇 줄로 풀어 쓸 수 없습니다. 전문가용 칸의 굽힘모멘트와 받침 반력을 보세요.';
+  $('basis-list').innerHTML=eq?basisOf(v,st.cargo).lines.map(l=>`<li>${l}</li>`).join(''):'';
+}
+// 그림 1. 하중도: 옆에서 본 모습에 짐 무게, 축 하중, 축 사이 거리를 적는다. 가로와 세로 축척이 같다
+function chartFbd(res){
+  const span=res.tail-res.front,k=328/span,X=x=>16+(x-res.front)*k,Hm=Math.max(3.2,res.dims.height),G=46+Hm*k,Z=z=>G-z*k,n1=x=>x.toFixed(1);
+  const rect=(x0,x1,z0,z1,cls)=>`<rect class="${cls}" x="${n1(X(x0))}" y="${n1(Z(z1))}" width="${n1((x1-x0)*k)}" height="${n1((z1-z0)*k)}"/>`;
+  let s=`<path class="d-gnd" d="M8 ${n1(G)}H352"/>`;
+  for(const f of res.frames)s+=rect(f.x0,f.x1,0.7,0.95,'d-body');
+  s+=rect(res.front,res.first+0.8,0.9,3.0,'d-body');
+  for(const p of res.parts)s+=rect(p.x0,p.x1,p.z0,p.z1,'d-body');
+  const r=0.5*k;
+  for(const a of res.axles)s+=`<circle class="${a.lifted?'d-lift':'d-wheel'}" cx="${n1(X(a.x))}" cy="${n1(G-r-(a.lifted?0.2*k:0))}" r="${n1(r)}"/>`;
+  if(res.xk!=null)s+=`<path class="d-pin" d="M${n1(X(res.xk))} ${n1(Z(0.95))}l-4 -6h8z"/>`;
+  const refs={A:[res.groups[0].x,res.kind==='rigid'?'앞축':res.kind==='semi'?'트랙터 앞축':'트럭 앞축'],B:[res.xk,'킹핀'],C:[res.groups.length>3?res.groups[2].x:0,'트레일러 앞축']};
+  st.cargo.forEach((c,i)=>{
+    const dk=res.decks[Math.min(res.decks.length-1,c.on||0)],a=dk.x0+c.d,cg=a+c.len*cgOf(c),top=Z(dk.dh+c.hgt),xa=X(cg),ty=11+(i%2)*13,[rx,rn]=refs[dk.body];
+    s+=rect(a,a+c.len,dk.dh,dk.dh+c.hgt,'d-cargo');
+    if(c.ext||c.rear)s+=`<path class="d-dash" d="M${n1(X(a-(c.flip?c.rear:c.ext)))} ${n1(Z(dk.dh+c.hgt*0.6))}H${n1(X(a+c.len+(c.flip?c.ext:c.rear)))}"/>`;
+    s+=`<path class="d-load" d="M${n1(xa)} ${ty+4}V${n1(top-1)}m-3.5 -6l3.5 6l3.5 -6"/>`;
+    s+=`<text class="d-txt d-b" x="${n1(xa)}" y="${ty}" text-anchor="${xa<80?'start':xa>280?'end':'middle'}">${f1(wOf(c))} t, ${rn} ${cg-rx>=0?'뒤':'앞'} ${f2(Math.abs(cg-rx))} m</text>`;
+  });
+  for(const a of res.axles){
+    const x=n1(X(a.x));
+    if(a.lifted){s+=`<text class="d-txt" x="${x}" y="${n1(G+42)}" text-anchor="middle">올림</text>`;continue;}
+    s+=`<path class="d-react" d="M${x} ${n1(G+30)}V${n1(G+5)}m-3.5 6l3.5 -6l3.5 6"/><text class="d-txt d-b" x="${x}" y="${n1(G+42)}" text-anchor="middle">${f1(a.load)}</text>`;
+  }
+  const xs=res.axles.map(a=>a.x),dy=G+56;
+  s+=`<path class="d-dim" d="M${n1(X(xs[0]))} ${n1(dy)}H${n1(X(xs[xs.length-1]))}"/>`;
+  xs.forEach(x=>{s+=`<path class="d-dim" d="M${n1(X(x))} ${n1(dy-4)}v8"/>`;});
+  for(let i=1;i<xs.length;i++)if((xs[i]-xs[i-1])*k>=22)s+=`<text class="d-txt" x="${n1(X((xs[i]+xs[i-1])/2))}" y="${n1(dy+12)}" text-anchor="middle">${f2(xs[i]-xs[i-1])}</text>`;
+  const oy=dy+26;
+  s+=`<path class="d-dim" d="M${n1(X(res.front))} ${n1(oy)}H${n1(X(res.tail))}M${n1(X(res.front))} ${n1(oy-4)}v8M${n1(X(res.tail))} ${n1(oy-4)}v8"/><text class="d-txt" x="180" y="${n1(oy+12)}" text-anchor="middle">전체 길이 ${f2(span)} m</text>`;
+  const el=$('g-fbd');
+  el.setAttribute('viewBox',`0 0 360 ${Math.round(oy+20)}`);el.innerHTML=s;
+  $('g-fbd-note').textContent='가로와 세로 축척이 같습니다. 위 화살표는 짐의 무게와 무게중심 위치, 아래 화살표는 공차를 포함해 각 축에 걸리는 하중(t), 그 아래 숫자는 축 사이 거리(m)입니다.'+(res.xk!=null?` 역삼각형은 킹핀이고 킹핀 하중은 ${f2(res.K)} t입니다.`:'');
+}
+// 프레임 구조해석 그림: 화물, 응력 색을 입힌 보, 받침, 굽힘모멘트, 처짐
+function renderFrame(res,fd){
+  const sec=fd.sec,wb=fd.worst,has=isFinite(fd.sf)&&Math.abs(wb.Mmax)>1e-6;
+  $('f-m').textContent=f1(Math.abs(wb.Mmax));
+  $('f-s').textContent=Math.round(fd.sigma);
+  $('f-fy').textContent='/ '+Math.round(sec.fy)+' MPa';
+  $('f-sf').textContent=has?(fd.sf>=10?'10+':f2(fd.sf)):'-';
+  $('fx-sf').dataset.st=!has||fd.sf>=1.5?'ok':fd.sf>=1?'warn':'over';
+  $('fx-s').dataset.st=$('fx-sf').dataset.st;
+  const hue=heat;
+  const mains=fd.bodies.filter(b=>b.main),L=16,R=344,PH=216;
+  let s='<defs><linearGradient id="f-grad"><stop offset="0" style="stop-color:var(--line)"/><stop offset="1" style="stop-color:var(--over)"/></linearGradient></defs>';
+  mains.forEach((b,bi)=>{
+    const oy=bi*PH,k=(R-L)/(b.x1-b.x0),X=x=>L+(x-b.x0)*k,n=b.xs.length;
+    s+=`<text class="f-t" x="${L}" y="${oy+12}">${b.name}</text><text class="f-n" x="${R}" y="${oy+12}" text-anchor="end">왼쪽이 앞</text>`;
+    for(const d of b.dist){
+      const x0=X(d.x0),w=(d.x1-d.x0)*k;
+      s+=`<rect class="f-cargo" x="${x0.toFixed(1)}" y="${oy+22}" width="${w.toFixed(1)}" height="22" rx="2"/><text class="f-cn" x="${(x0+w/2).toFixed(1)}" y="${oy+37}">${f1(d.w)} t</text>`;
+    }
+    for(const p of b.point){
+      const x=X(p.x).toFixed(1);
+      s+=`<path class="f-arrow" d="M${x} ${oy+24}v19m-4 -6l4 6l4 -6"/><text class="f-v" x="${x}" y="${oy+21}" text-anchor="middle">${f1(p.w)}</text>`;
+    }
+    // 응력 색 띠: 3 px쯤씩 묶어 그 안의 가장 큰 값으로 칠한다
+    const by=oy+48,bh=12;
+    let i0=0;
+    while(i0<n-1){
+      let i1=i0+1,r=Math.max(b.ratio[i0],b.ratio[i1]);
+      while(i1<n-1&&X(b.xs[i1])-X(b.xs[i0])<3){i1++;r=Math.max(r,b.ratio[i1]);}
+      s+=`<rect x="${X(b.xs[i0]).toFixed(2)}" y="${by}" width="${(X(b.xs[i1])-X(b.xs[i0])+0.3).toFixed(2)}" height="${bh}" style="fill:${hue(r)}"/>`;
+      i0=i1;
+    }
+    if(b.mesh)for(const x of b.mesh)s+=`<path class="f-mesh" d="M${X(x).toFixed(1)} ${by}v${bh}"/>`;
+    s+=`<rect class="f-beam" x="${L}" y="${by}" width="${R-L}" height="${bh}"/>`;
+    for(const u of b.ups){
+      const x=X(u.x),y=by+bh;
+      s+=u.pin?`<circle class="f-pin" cx="${x.toFixed(1)}" cy="${y+5}" r="4.5"/>`:`<path class="${u.lifted?'f-lift':'f-sup'}" d="M${x.toFixed(1)} ${y}l-5 9h10z"/>`;
+      s+=`<text class="f-v" x="${x.toFixed(1)}" y="${y+20}" text-anchor="middle">${u.lifted?'올림':f1(u.w)}</text>`;
+    }
+    // 굽힘모멘트: 아래로 처지게 휘는 쪽을 아래에 그린다
+    let mp=0,mn=0;
+    for(const m of b.M){if(m>mp)mp=m;if(-m>mn)mn=-m;}
+    const top=oy+106,ms=mp+mn>1e-6?52/(mp+mn):0,y0=top+mn*ms;
+    let d=`M${L} ${y0.toFixed(1)}`;
+    for(let i=0;i<n;i+=2)d+=`L${X(b.xs[i]).toFixed(1)} ${(y0+b.M[i]*ms).toFixed(1)}`;
+    d+=`L${R} ${y0.toFixed(1)}Z`;
+    s+=`<text class="f-n" x="${L}" y="${top-6}">굽힘모멘트</text><path class="f-bmd" d="${d}"/><path class="f-base" d="M${L} ${y0.toFixed(1)}H${R}"/>`;
+    if(ms){
+      const xm=X(b.xM),ym=y0+b.Mmax*ms,anchor=xm>R-50?'end':xm<L+50?'start':'middle';
+      s+=`<circle class="f-dot" cx="${xm.toFixed(1)}" cy="${ym.toFixed(1)}" r="2.5"/><text class="f-v f-b" x="${xm.toFixed(1)}" y="${(b.Mmax>=0?ym+12:ym-5).toFixed(1)}" text-anchor="${anchor}">${f1(Math.abs(b.Mmax))} t·m</text>`;
+    }
+    // 처짐: 두 받침을 잇는 직선(점선) 기준, 크게 과장
+    let da=0;
+    for(const x of b.defl)if(Math.abs(x)>da)da=Math.abs(x);
+    const ds=da>1e-9?9/da:0,yd=oy+198,mm=b.dmax*1000;
+    let dd='';
+    for(let i=0;i<n;i+=2)dd+=(i?'L':'M')+X(b.xs[i]).toFixed(1)+' '+(yd+b.defl[i]*ds).toFixed(1);
+    s+=`<text class="f-n" x="${L}" y="${oy+184}">처짐 (과장해서 그림), 받침 사이에서 ${mm>=0?'아래로':'위로'} 최대 ${f1(Math.abs(mm))} mm</text><path class="f-base f-dash" d="M${L} ${yd}H${R}"/><path class="f-def" d="${dd}"/>`;
+  });
+  const ly=mains.length*PH+6;
+  s+=`<rect x="${L}" y="${ly}" width="110" height="8" rx="2" fill="url(#f-grad)"/><text class="f-n" x="${L}" y="${ly+20}">0</text><text class="f-n" x="${L+110}" y="${ly+20}" text-anchor="end">항복</text><text class="f-n" x="${L+120}" y="${ly+8}">붉을수록 항복에 가까움 (충격계수 포함)</text>`;
+  const el=$('fem');
+  el.setAttribute('viewBox',`0 0 360 ${ly+26}`);
+  el.innerHTML=s;
+  const off=wb.xM-wb.ref[0],pct=Math.round(fd.sigma*sec.dyn/sec.fy*100);
+  $('f-note').textContent=has
+    ?`가장 크게 휘는 곳은 ${wb.name}의 ${wb.refName} ${off>=0?'뒤':'앞'} ${f1(Math.abs(off))} m 지점이고 ${wb.Mmax>=0?'아래로 처지는':'위로 볼록해지는'} 방향입니다. 응력은 ${Math.round(fd.sigma)} MPa이고, 충격계수(${sec.dyn}배)를 곱하면 ${Math.round(fd.sigma*sec.dyn)} MPa로 항복강도의 ${pct}%입니다.`
+    :'화물이 없어 프레임에 걸리는 힘이 없습니다.';
+  $('f-how').textContent=res.method==='fem'?'지금 축하중은 프레임이 휘는 것까지 넣어 유한요소법으로 푼 값이고, 보에 그은 가는 선이 요소 경계입니다.':'지금 축하중은 축들이 짐을 나눠 받는다고 보고 구했고, 그 하중으로 굽힘모멘트와 응력을 그렸습니다. 위에서 "축마다 따로"를 고르면 프레임이 휘는 것까지 넣어 축하중을 다시 나눕니다.';
+  $('sec-out').textContent=`주보 ${st.v.bn}개 합계: 단면2차모멘트 ${Math.round(sec.I*1e8).toLocaleString('ko-KR')} cm⁴, 단면계수 ${Math.round(sec.Z*1e6).toLocaleString('ko-KR')} cm³`;
+}
+// ---- 결과 그래프 ----
+const ST_TXT={ok:'이내',warn:'허용오차',over:'초과'};
+const glyph=(q,x,y)=>`<g transform="translate(${x} ${y})"><circle class="q-${q}" r="6"/><path class="g-ic" d="${q==='ok'?'M-3 0l2.2 2.4l3.8-4.6':q==='warn'?'M0-3.2v3.6M0 2.6v.6':'M-2.5-2.5l5 5M2.5-2.5l-5 5'}"/></g>`;
+const barPath=(x0,y,w,h)=>{if(!(w>0.3))return'';const r=Math.min(4,w,h/2);return `M${x0} ${y}h${(w-r).toFixed(1)}a${r} ${r} 0 0 1 ${r} ${r}v${(h-2*r).toFixed(1)}a${r} ${r} 0 0 1 ${-r} ${r}H${x0}z`;};
+let posGeo=null;
+function renderCharts(res){
+  // 1) 축마다 걸리는 무게: 가로 막대, 점선이 기준 10 t
+  const ax=res.axles,rowH=26,top=24,x0=96,x1=258;
+  let mx=12;
+  for(const a of ax)if(a.load>mx)mx=a.load;
+  mx=Math.ceil(mx/2)*2;
+  const H=top+ax.length*rowH+20,X=t=>x0+(x1-x0)*Math.min(mx,Math.max(0,t))/mx;
+  let s='';
+  for(let t=0;t<=mx;t+=5)s+=`<path class="g-grid" d="M${X(t).toFixed(1)} ${top}V${H-20}"/><text class="g-tick" x="${X(t).toFixed(1)}" y="${H-7}" text-anchor="middle">${t}</text>`;
+  s+=`<text class="g-tick" x="${x1+8}" y="${H-7}">t</text>`;
+  ax.forEach((a,i)=>{
+    const y=top+i*rowH,my=y+rowH/2+4,q=a.lifted?'ok':a.load<-1e-9?'over':statusOf(a.load,LIMIT.axle),w=X(a.load)-x0;
+    s+=`<text class="g-name" x="0" y="${my}">${a.label}</text>`;
+    if(a.lifted)s+=`<text class="g-tick" x="${x0+5}" y="${my}">올린 축</text>`;
+    else s+=`<path class="q-${q}" d="${barPath(x0,y+6,w,14)}"/><text class="g-val" x="${(x0+Math.max(0,w)+5).toFixed(1)}" y="${my}">${f1(a.load)}</text>`;
+    s+=glyph(q,308,y+rowH/2)+`<text class="g-st" x="318" y="${my}">${a.lifted?'올림':ST_TXT[q]}</text>`;
+    s+=`<rect class="g-hit" x="0" y="${y}" width="360" height="${rowH}" tabindex="0" data-v="${a.label} ${f2(a.load)} t" data-tip="${a.lifted?'올린 축':`왼쪽 ${f2(a.left)} t, 오른쪽 ${f2(a.right)} t. 기준 10 t, 허용오차 11 t`}"/>`;
+  });
+  s+=`<path class="g-ref" d="M${X(10).toFixed(1)} ${top-5}V${H-20}"/><text class="g-reft" x="${X(10).toFixed(1)}" y="${top-9}" text-anchor="middle">기준 10 t</text>`;
+  let el=$('g-axle');
+  el.setAttribute('viewBox',`0 0 360 ${H}`);el.innerHTML=s;
+  // 2) 한도 사용률: 모든 항목을 한도 = 100%로 맞춰 한 눈금에
+  const items=checkItems(res).map(it=>[it.name,it.val+' / '+it.lim,it.ratio,it.q]);
+  const rh=32,u0=116,u1=244,UH=top+items.length*rh+20,U=p=>u0+(u1-u0)*Math.min(1.2,Math.max(0,p));
+  s='';
+  for(const t of[0,0.5,1])s+=`<path class="g-grid" d="M${U(t)} ${top}V${UH-20}"/><text class="g-tick" x="${U(t)}" y="${UH-7}" text-anchor="middle">${t*100}%</text>`;
+  items.forEach(([name,sub,pv,q],i)=>{
+    const y=top+i*rh,my=y+rh/2,w=U(pv)-u0,pct=Math.round(pv*100);
+    s+=`<text class="g-name" x="0" y="${my-1}">${name}</text><text class="g-sub" x="0" y="${my+11}">${sub}</text>`;
+    s+=`<path class="q-${q}" d="${barPath(u0,my-6,w,12)}"/><text class="g-val" x="${(u0+Math.max(0,w)+5).toFixed(1)}" y="${my+4}">${pct}%</text>`;
+    s+=glyph(q,308,my)+`<text class="g-st" x="318" y="${my+4}">${q==='warn'&&i===6?'주의':ST_TXT[q]}</text>`;
+    s+=`<rect class="g-hit" x="0" y="${y}" width="360" height="${rh}" tabindex="0" data-v="${name} ${pct}%" data-tip="${sub}"/>`;
+  });
+  s+=`<path class="g-ref" d="M${U(1)} ${top-5}V${UH-20}"/><text class="g-reft" x="${U(1)}" y="${top-9}" text-anchor="middle">한도</text>`;
+  el=$('g-use');
+  el.setAttribute('viewBox',`0 0 360 ${UH}`);el.innerHTML=s;
+  // 3) 가장 무거운 짐을 앞뒤로 옮기면: 가장 무거운 축의 하중 곡선, 초록 띠가 통과 구간
+  let ci=0;
+  st.cargo.forEach((c,i)=>{if(wOf(c)>wOf(st.cargo[ci]))ci=i;});
+  const pts=st.cargo.length?sweep(st.v,st.cargo,ci,st.method,48):[];
+  el=$('g-pos');
+  $('g-pos-t').textContent='그림 4. '+(st.cargo.length>1?`${ci+1}번 짐을`:'짐을')+' 앞뒤로 옮기면';
+  if(pts.length<2){
+    el.setAttribute('viewBox','0 0 360 4');el.innerHTML='';posGeo=null;
+    $('g-pos-note').textContent=st.cargo.length?'짐이 적재함 길이를 다 차지해서 옮길 자리가 없습니다.':'짐이 없습니다.';
+    return;
+  }
+  const L=30,R=348,T=16,Bt=150,dmax=pts[pts.length-1].d,cur=st.cargo[ci].d;
+  let lo=10,hi=10;
+  for(const p of pts){if(p.max<lo)lo=p.max;if(p.max>hi)hi=p.max;}
+  lo=Math.floor(lo-0.5);hi=Math.ceil(hi+0.5);
+  const step=hi-lo>12?5:hi-lo>6?2:1,PX=x=>L+(R-L)*x/dmax,PY=v=>Bt-(Bt-T)*(v-lo)/(hi-lo);
+  s='';
+  // 통과 구간 띠
+  const runs=[];let st0=-1;
+  pts.forEach((p,i)=>{if(p.ok&&st0<0)st0=i;if((!p.ok||i===pts.length-1)&&st0>=0){runs.push([st0,p.ok?i:i-1]);st0=-1;}});
+  for(const[a,b]of runs){
+    const xa=PX(a>0?(pts[a].d+pts[a-1].d)/2:0),xb=PX(b<pts.length-1?(pts[b].d+pts[b+1].d)/2:dmax);
+    s+=`<rect class="g-okband" x="${xa.toFixed(1)}" y="${T}" width="${(xb-xa).toFixed(1)}" height="${Bt-T}"/>`;
+    const mid=pts[Math.round((a+b)/2)];
+    if(xb-xa>44)s+=`<text class="g-st" x="${((xa+xb)/2).toFixed(1)}" y="${PY(mid.max)>(T+Bt)/2?T+13:Bt-6}" text-anchor="middle">통과 구간</text>`;
+  }
+  for(let v=Math.ceil(lo/step)*step;v<=hi;v+=step)s+=`<path class="g-grid" d="M${L} ${PY(v).toFixed(1)}H${R}"/><text class="g-tick" x="${L-5}" y="${(PY(v)+3.5).toFixed(1)}" text-anchor="end">${v}</text>`;
+  s+=`<text class="g-tick" x="${L-5}" y="${T-6}" text-anchor="end">t</text>`;
+  for(const x of[0,dmax/2,dmax])s+=`<text class="g-tick" x="${PX(x).toFixed(1)}" y="${Bt+13}" text-anchor="${x===0?'start':x===dmax?'end':'middle'}">${f1(x)} m</text>`;
+  s+=`<text class="g-st" x="${(L+R)/2}" y="${Bt+26}" text-anchor="middle">적재함 앞끝에서 짐 앞끝까지</text>`;
+  s+=`<path class="g-ref" d="M${L} ${PY(10).toFixed(1)}H${R}"/><text class="g-reft" x="${R}" y="${(PY(10)-5).toFixed(1)}" text-anchor="end">기준 10 t</text>`;
+  s+=`<path class="g-line" d="${pts.map((p,i)=>(i?'L':'M')+PX(p.d).toFixed(1)+' '+PY(p.max).toFixed(1)).join('')}"/>`;
+  let ni=0;
+  pts.forEach((p,i)=>{if(Math.abs(p.d-cur)<Math.abs(pts[ni].d-cur))ni=i;});
+  const cxp=PX(cur),cyp=PY(pts[ni].max),anc=cxp>R-70?'end':cxp<L+70?'start':'middle';
+  s+=`<circle class="g-dot" cx="${cxp.toFixed(1)}" cy="${cyp.toFixed(1)}" r="5"/><text class="g-val" x="${cxp.toFixed(1)}" y="${(cyp<T+22?cyp+17:cyp-10).toFixed(1)}" text-anchor="${anc}">지금 ${f1(pts[ni].max)} t</text>`;
+  s+=`<g id="g-cross" visibility="hidden"><path class="g-cross" d=""/><circle class="g-dot" r="4"/></g>`;
+  el.setAttribute('viewBox',`0 0 360 ${Bt+32}`);el.innerHTML=s;
+  posGeo={pts,L,R,T,Bt,dmax,PX,PY,i:ni};
+  let note;
+  if(runs.length===1&&runs[0][0]===0&&runs[0][1]===pts.length-1)note='어디에 실어도 축하중과 타이어가 기준 안입니다.';
+  else if(runs.length)note='적재함 앞끝에서 '+runs.map(([a,b])=>`${f1(pts[a].d)} m ~ ${f1(pts[b].d)} m`).join(', ')+' 사이에 실으면 축하중과 타이어가 기준 안입니다. 지금 자리는 '+f1(cur)+' m입니다.';
+  else{let bi=0;pts.forEach((p,i)=>{if(p.max<pts[bi].max)bi=i;});note=`어디에 실어도 축하중이나 타이어가 기준을 넘습니다. 가장 나은 자리는 앞끝에서 ${f1(pts[bi].d)} m이고, 그때 가장 무거운 축이 ${f1(pts[bi].max)} t입니다.`;}
+  $('g-pos-note').textContent=note;
+}
+let lastFd=null,fullTimer=0;
+// 끌거나 밀 때는 판정 띠와 평면도만 바로 그리고, 손이 멈추면 나머지 그림과 표를 그린다
+function fastUpdate(){
+  last=compute(st.v,st.cargo,st.method);
+  renderVerdict(last);renderTop(last);
+  clearTimeout(fullTimer);fullTimer=setTimeout(update,180);
+}
+function update(){
+  clearTimeout(fullTimer);
+  last=compute(st.v,st.cargo,st.method);
+  lastFd=frameDiagram(st.v,st.cargo,last);
+  renderVerdict(last);renderReport(last);chartFbd(last);renderCharts(last);render3D(last,lastFd);renderTop(last);renderRows(last);renderFrame(last,lastFd);renderCalDiff(last);
+}
+const clearMsg=()=>{$('opt-msg').textContent='';};
+
+// 저장
+function readSaved(){try{const a=JSON.parse(localStorage.getItem(LS)||'[]');return Array.isArray(a)?a.map(cleanEntry).filter(Boolean):[];}catch(e){return[];}}
+function writeSaved(){try{localStorage.setItem(LS,JSON.stringify(saved));return true;}catch(e){return false;}}
+function renderSaved(){
+  const ul=$('saved-list'),og=$('opt-my');
+  ul.textContent='';og.textContent='';
+  saved.forEach((e,i)=>{
+    const li=document.createElement('li'),sp=document.createElement('span'),b1=document.createElement('button'),b2=document.createElement('button');
+    sp.textContent=e.name;
+    b1.type='button';b1.className='btn';b1.textContent='불러오기';b1.dataset.load=i;
+    b2.type='button';b2.className='btn';b2.textContent='삭제';b2.dataset.del=i;
+    li.append(sp,b1,b2);ul.append(li);
+    const o=document.createElement('option');
+    o.value='my:'+i;o.textContent=e.name;og.append(o);
+  });
+  og.disabled=!saved.length;
+}
+
+$('preset').addEventListener('change',e=>load(e.target.value));
+$('brand').addEventListener('change',e=>{
+  const b=BRANDS.find(x=>x.id===e.target.value&&x.kind===st.v.kind);
+  st.brand=b?b.id:'';
+  // 브랜드를 고르면 그 값을 넣고, 선택을 풀면 지금 고른 예시 차량의 값으로 되돌린다
+  const from=b?b.set:(PRESETS[st.key]?PRESETS[st.key].v:null);
+  if(from){
+    for(const k of UNITK)if(k in from&&k in st.v)st.v[k]=from[k];
+    if(st.v.sh){delete st.v.sh.F;delete st.v.sh.R;}
+  }
+  st.cargo.forEach(clampCargo);
+  calE={};calL={};
+  $('cal-msg').textContent='';clearMsg();
+  // 바뀐 제원에서 축이 들리는 배치가 되면 화물 위치를 다시 잡는다
+  let moved=false;
+  if(compute(st.v,st.cargo,st.method).axles.some(a=>a.load<-1e-9)){st.cargo=optimize(st.v,st.cargo,st.method);moved=true;}
+  renderSpecs();renderCal();renderCargo();renderBrandNote();update();
+  if(moved)$('opt-msg').textContent='바뀐 제원에서는 축이 들리는 배치라 화물 위치를 다시 잡았습니다.';
+});
+$('yaw').addEventListener('input',e=>{yaw=+e.target.value;if(last)render3D(last,lastFd);});
+$('m-equal').addEventListener('click',()=>{st.method='equal';renderMethod();clearMsg();update();});
+$('m-fem').addEventListener('click',()=>{st.method='fem';renderMethod();clearMsg();update();});
+$('cargo-list').addEventListener('input',e=>{
+  const el=e.target,boxEl=el.closest('.cargo'),f=el.dataset.f;
+  if(!boxEl||!f)return;
+  const i=+boxEl.dataset.i,c=st.cargo[i];
+  if(f==='hz'){const x=parseFloat(el.value);c.hz=isFinite(x)&&x>=0?x:null;}
+  else{
+    const val=parseFloat(el.value);
+    if(!isFinite(val))return;
+    if(f==='d'||f==='y'||f==='cg')c[f]=val;
+    else if(f==='len'||f==='wid'||f==='hgt')c[f]=Math.max(0.1,val);
+    else c[f]=Math.max(0,val);
+  }
+  norm(c);clampCargo(c);syncCargo(i,el);clearMsg();
+  if(f==='d'||f==='y'||f==='cg')fastUpdate();else update();
+});
+$('cargo-list').addEventListener('change',e=>{
+  const el=e.target,boxEl=el.closest('.cargo'),s=el.dataset.s;
+  if(!boxEl||!s)return;
+  const c=st.cargo[+boxEl.dataset.i];
+  if(s==='kind'){
+    c.kind=el.value;
+    if(c.kind==='wheel'&&c.fa+c.ra<=0){c.fa=+(c.w*0.45).toFixed(2);c.ra=+(c.w*0.55).toFixed(2);c.wb=+(c.len*0.6).toFixed(2);c.fo=+(c.len*0.2).toFixed(2);}
+    if(c.kind==='box')c.flip=false;
+    if(c.kind!=='track'){c.ext=0;c.rear=0;c.shape='';c.name='';c.eq='';}
+  }
+  if(s==='on')c.on=el.value==='1'?1:0;
+  if(s==='flip')c.flip=el.checked;
+  norm(c);clampCargo(c);clearMsg();renderCargo();update();
+});
+$('cargo-list').addEventListener('click',e=>{
+  const nb=e.target.closest('[data-n]');
+  if(nb){
+    const i=+nb.closest('.cargo').dataset.i,c=st.cargo[i],f=nb.dataset.n;
+    c[f]=Math.round((c[f]+(+nb.dataset.s))*20)/20;
+    clampCargo(c);syncCargo(i);clearMsg();update();return;
+  }
+  const b=e.target.closest('[data-act="del"]');
+  if(!b)return;
+  st.cargo.splice(+b.closest('.cargo').dataset.i,1);
+  clearMsg();renderCargo();update();
+});
+$('add-cargo').addEventListener('click',()=>{
+  if(st.cargo.length>=4)return;
+  const c=box(5,2,Math.min(2,st.v.Bw),1.5,0,0);
+  st.cargo.push(c);
+  const i=st.cargo.length-1,max=maxD(c);
+  for(let k=0;k<=Math.round(max*20);k++){if(!overlaps(st.cargo,i,k/20,0)){c.d=k/20;break;}}
+  clearMsg();renderCargo();update();
+});
+for(const q of EQUIP){
+  const sel=$('equip'),label=q.wheel?'타이어식 굴착기':'궤도식 굴착기';
+  let g=Array.from(sel.querySelectorAll('optgroup')).find(x=>x.label===label);
+  if(!g){g=document.createElement('optgroup');g.label=label;sel.append(g);}
+  const o=document.createElement('option');
+  o.value=q.id;o.textContent=q.name+' ('+q.w+' t)';g.append(o);
+}
+$('equip').addEventListener('change',e=>{
+  const q=EQUIP.find(x=>x.id===e.target.value);
+  e.target.value='';
+  if(!q)return;
+  if(st.cargo.length>=4){$('opt-msg').textContent='화물과 장비는 4개까지 넣을 수 있습니다. 하나를 지우고 다시 고르세요.';return;}
+  const c=equipCargo(q);
+  st.cargo.push(c);
+  const i=st.cargo.length-1;
+  clampCargo(c);
+  for(let k=0;k<=Math.round(maxD(c)*20);k++){if(!overlaps(st.cargo,i,k/20,0)){c.d=k/20;break;}}
+  clearMsg();renderCargo();update();
+});
+$('optimize').addEventListener('click',()=>{
+  const r0=compute(st.v,st.cargo,st.method),cs=optimize(st.v,st.cargo,st.method),r1=compute(st.v,cs,st.method);
+  let msg;
+  if(scoreOf(r1)<scoreOf(r0)-1e-6){
+    st.cargo=cs;renderCargo();update();
+    msg=`위치를 옮겼습니다. 최대 축하중이 ${f2(maxAxle(r0))} t에서 ${f2(maxAxle(r1))} t로, 타이어 사용이 ${Math.round(maxUtil(r0)*100)}%에서 ${Math.round(maxUtil(r1)*100)}%로 바뀌었습니다.`;
+  }else{
+    msg='지금 위치가 가장 좋습니다.';
+  }
+  if(maxAxle(r1)>LIMIT.axle)msg+=' 어디에 실어도 축하중 기준을 넘습니다. 무게를 줄이거나 축이 더 많은 차량이 필요합니다.';
+  $('opt-msg').textContent=msg;
+});
+const onSpec=e=>{
+  const el=e.target;
+  if(el.dataset.sh){
+    const id=el.dataset.sh,i=+el.dataset.i,x=parseFloat(el.value);
+    if(!isFinite(x)||x<0)return;
+    const g=groupsOf(st.v).find(q=>q.id===id);
+    st.v.sh=st.v.sh||{};
+    const arr=g.sh.slice();
+    arr[i]=x;st.v.sh[id]=arr;
+    clearMsg();update();
+    return;
+  }
+  const k=el.dataset.k;
+  if(!k)return;
+  const x=parseFloat(el.value);
+  if(!isFinite(x))return;
+  const val=fixV(k,x);
+  if(val==null)return;
+  st.v[k]=val;
+  st.cargo.forEach(clampCargo);
+  if(AXN.has(k)){renderShares();renderCal();}
+  clearMsg();renderCargo();update();
+};
+$('spec-fields').addEventListener('input',onSpec);
+$('sec-fields').addEventListener('input',onSpec);
+$('cal').addEventListener('input',e=>{
+  const el=e.target,p=el.dataset.cal;
+  if(!p)return;
+  const x=parseFloat(el.value);
+  (p==='e'?calE:calL)[el.dataset.g]=isFinite(x)&&x>=0?x:null;
+  if(p==='l'&&last)renderCalDiff(last);
+});
+$('cal-apply').addEventListener('click',()=>{
+  const G=groupsOf(st.v),m={};
+  for(const g of G){if(calE[g.id]==null){$('cal-msg').textContent='빈 차 계근값을 모든 칸에 넣으세요.';return;}m[g.id]=calE[g.id];}
+  const r=calibrate(st.v,m);
+  if(r.err){
+    $('cal-msg').textContent=r.err==='trailer'?'트레일러 축 계근값이 트레일러 공차중량보다 크거나 같습니다. 차량 제원에서 트레일러 공차중량을 먼저 확인하세요.'
+      :r.err==='tractor'?'이 값으로는 트랙터 공차 하중이 0 이하로 나옵니다. 트레일러 공차중량과 계근값을 확인하세요.':'계근값은 0보다 커야 합니다.';
+    return;
+  }
+  st.v=r.v;
+  renderSpecs();clearMsg();update();
+  $('cal-msg').textContent=st.v.kind==='semi'
+    ?`맞췄습니다. 트랙터 공차 앞축 ${f2(st.v.F0)} t, 뒤축 ${f2(st.v.R0)} t, 트레일러 공차 무게중심은 킹핀 뒤 ${f2(st.v.c)} m로 바꿨습니다.`
+    :'맞췄습니다. 공차 하중을 계근값으로 바꿨습니다.';
+});
+$('save-btn').addEventListener('click',()=>{
+  const name=($('save-name').value||'').trim().slice(0,40)||'내 차량 '+(saved.length+1);
+  saved.push(cleanEntry({name,v:st.v,cargo:st.cargo,method:st.method,brand:st.brand}));
+  const ok=writeSaved();
+  renderSaved();
+  $('save-name').value='';
+  $('save-msg').textContent=ok?`"${name}" 이름으로 저장했습니다. 맨 위 차량 목록의 내 차량에서도 고를 수 있습니다.`:'이 기기에서는 저장이 되지 않습니다. 내보내기 글을 만들어 따로 보관하세요.';
+});
+$('saved-list').addEventListener('click',e=>{
+  const b=e.target.closest('button');
+  if(!b)return;
+  if(b.dataset.load!=null){const en=saved[+b.dataset.load];if(en){setState(en);$('preset').value='my:'+b.dataset.load;$('save-msg').textContent=`"${en.name}" 차량을 불러왔습니다.`;}}
+  if(b.dataset.del!=null){saved.splice(+b.dataset.del,1);writeSaved();renderSaved();$('save-msg').textContent='삭제했습니다.';}
+});
+$('export-btn').addEventListener('click',()=>{
+  const list=saved.length?saved:[cleanEntry({name:'지금 차량',v:st.v,cargo:st.cargo,method:st.method,brand:st.brand})];
+  $('xfer').value=JSON.stringify(list);
+  $('save-msg').textContent=saved.length?'저장한 차량 전체를 글로 만들었습니다. 복사해서 보관하세요.':'저장한 차량이 없어 지금 화면의 차량을 글로 만들었습니다.';
+});
+$('copy-btn').addEventListener('click',()=>{
+  const t=$('xfer');
+  if(!t.value){$('save-msg').textContent='먼저 내보내기 글을 만드세요.';return;}
+  const done=()=>{$('save-msg').textContent='복사했습니다.';},fail=()=>{t.focus();t.select();$('save-msg').textContent='자동 복사가 막혀 있습니다. 글을 선택해 두었으니 직접 복사하세요.';};
+  try{navigator.clipboard.writeText(t.value).then(done,fail);}catch(err){fail();}
+});
+$('import-btn').addEventListener('click',()=>{
+  let a;
+  try{a=JSON.parse($('xfer').value);}catch(err){$('save-msg').textContent='글을 읽을 수 없습니다. 내보내기로 만든 글 전체를 붙여 넣었는지 확인하세요.';return;}
+  const list=(Array.isArray(a)?a:[a]).map(cleanEntry).filter(Boolean).slice(0,50);
+  if(!list.length){$('save-msg').textContent='가져올 차량이 없습니다.';return;}
+  saved=saved.concat(list).slice(0,100);
+  const ok=writeSaved();
+  renderSaved();
+  $('save-msg').textContent=`${list.length}대를 가져왔습니다.`+(ok?'':' 다만 이 기기에는 저장되지 않아 창을 닫으면 사라집니다.');
+});
+
+// 위에서 본 그림에서 화물 끌기
+let drag=null;
+const topEl=$('top');
+topEl.addEventListener('pointerdown',e=>{
+  const el=e.target.closest('[data-i]');
+  if(!el)return;
+  const i=+el.dataset.i,c=st.cargo[i];
+  drag={i,px:e.clientX,py:e.clientY,d0:c.d,y0:c.y};
+  try{topEl.setPointerCapture(e.pointerId);}catch(err){}
+  e.preventDefault();
+});
+let dragEv=null,dragRaf=0;
+topEl.addEventListener('pointermove',e=>{
+  if(!drag)return;
+  // 손가락 위치만 적어 두고, 화면을 그릴 차례에 한 번만 계산한다
+  dragEv={x:e.clientX,y:e.clientY};
+  if(dragRaf)return;
+  dragRaf=requestAnimationFrame(()=>{
+    dragRaf=0;
+    if(!drag||!dragEv)return;
+    const m=360/topEl.getBoundingClientRect().width/geo.k,c=st.cargo[drag.i],snap=x=>Math.round(x*20)/20,d0=c.d,y0=c.y;
+    c.d=snap(drag.d0+(dragEv.y-drag.py)*m);
+    c.y=snap(drag.y0+(dragEv.x-drag.px)*m);
+    clampCargo(c);
+    if(c.d===d0&&c.y===y0)return;
+    syncCargo(drag.i);clearMsg();fastUpdate();
+  });
+});
+const endDrag=()=>{if(drag){drag=null;update();}};
+// 손가락으로 짐을 누르고 끌 때 화면이 따라 움직이지 않게 막는다. 짐이 아닌 곳을 누르면 평소처럼 화면이 움직인다
+topEl.addEventListener('touchstart',e=>{if(e.target.closest&&e.target.closest('[data-i]'))e.preventDefault();},{passive:false});
+topEl.addEventListener('touchmove',e=>{if(drag)e.preventDefault();},{passive:false});
+topEl.addEventListener('pointerup',endDrag);
+topEl.addEventListener('pointercancel',endDrag);
+
+// 그래프 눌러 보기: 막대는 그 줄의 값, 곡선은 가장 가까운 자리의 값
+const chartsEl=$('charts'),tipEl=$('tip');
+function showTip(cx,cy,strong,rest){
+  tipEl.textContent='';
+  const b=document.createElement('b');
+  b.textContent=strong;tipEl.append(b);
+  if(rest)tipEl.append(document.createTextNode(' '+rest));
+  tipEl.hidden=false;
+  const box=chartsEl.getBoundingClientRect(),w=tipEl.offsetWidth,h=tipEl.offsetHeight;
+  tipEl.style.left=Math.max(4,Math.min(box.width-w-4,cx-box.left-w/2))+'px';
+  tipEl.style.top=Math.max(0,cy-box.top-h-12)+'px';
+}
+const hideTip=()=>{tipEl.hidden=true;const g=$('g-cross');if(g)g.setAttribute('visibility','hidden');};
+function posTip(i){
+  const g=posGeo,cr=$('g-cross');
+  if(!g||!cr)return;
+  i=Math.max(0,Math.min(g.pts.length-1,i));g.i=i;
+  const p=g.pts[i],x=g.PX(p.d),y=g.PY(p.max),box=$('g-pos').getBoundingClientRect(),k=box.width/360;
+  cr.setAttribute('visibility','visible');
+  cr.firstChild.setAttribute('d',`M${x.toFixed(1)} ${g.T}V${g.Bt}`);
+  cr.lastChild.setAttribute('cx',x.toFixed(1));cr.lastChild.setAttribute('cy',y.toFixed(1));
+  showTip(box.left+x*k,box.top+y*k,`${f1(p.max)} t`,`앞끝에서 ${f1(p.d)} m에 실으면 ${p.label}이 가장 무겁습니다. ${p.ok?'기준 안':'기준 넘음'}`);
+}
+const barTip=(el,e)=>{const r=el.getBoundingClientRect();showTip(e&&e.clientX?e.clientX:r.left+r.width/2,r.top,el.dataset.v,el.dataset.tip);};
+const onChartPoint=e=>{
+  const hit=e.target.closest('[data-tip]');
+  if(hit){barTip(hit,e);return;}
+  if(e.target.closest('#g-pos')&&posGeo){
+    const box=$('g-pos').getBoundingClientRect(),x=(e.clientX-box.left)*360/box.width,d=(x-posGeo.L)/(posGeo.R-posGeo.L)*posGeo.dmax;
+    let ni=0;
+    posGeo.pts.forEach((p,i)=>{if(Math.abs(p.d-d)<Math.abs(posGeo.pts[ni].d-d))ni=i;});
+    posTip(ni);return;
+  }
+  hideTip();
+};
+chartsEl.addEventListener('pointermove',onChartPoint);
+chartsEl.addEventListener('pointerdown',onChartPoint);
+chartsEl.addEventListener('pointerleave',hideTip);
+chartsEl.addEventListener('focusin',e=>{const hit=e.target.closest('[data-tip]');if(hit)barTip(hit);else if(e.target.id==='g-pos'&&posGeo)posTip(posGeo.i);});
+chartsEl.addEventListener('focusout',hideTip);
+$('g-pos').addEventListener('keydown',e=>{
+  if(!posGeo||(e.key!=='ArrowLeft'&&e.key!=='ArrowRight'))return;
+  e.preventDefault();posTip(posGeo.i+(e.key==='ArrowRight'?1:-1));
+});
+document.addEventListener('scroll',hideTip,{passive:true});
+
+// 앱 화면 나누기: 맨 위 블록마다 어느 탭에서 보일지 정한다. 판정 띠는 모든 탭에 보인다
+const tabOf=el=>el.id==='bar'?'':el.matches('header')||['cal','garage','specs'].includes(el.id)?'car':el.querySelector('#cargo-list,#top')?'load':el.querySelector('#tb,#axle-rows')?'res':el.id==='charts'||el.querySelector('#view3d')?'fig':'more';
+const blocks=Array.from(document.querySelectorAll('main > *')).filter(el=>el.tagName!=='STYLE');
+blocks.forEach(el=>{el.dataset.t=tabOf(el);});
+function showTab(t){
+  blocks.forEach(el=>el.classList.toggle('off',!!el.dataset.t&&el.dataset.t!==t));
+  document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===t));
+  hideTip();window.scrollTo(0,0);
+}
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(b)showTab(b.dataset.tab);});
+document.addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g)showTab(g.dataset.go);});
+$('bar').addEventListener('click',()=>showTab('res'));
+showTab('car');
+
+saved=readSaved();
+renderSaved();
+load('flat3');
+</script>
+<script>
+// 앱처럼 설치하고 인터넷이 끊겨도 열리게 한다. https 주소나 내 컴퓨터(localhost)에서만 동작
+if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol))navigator.serviceWorker.register('sw.js').catch(()=>{});
+(function(){
+  let ask=null;
+  const ib=document.getElementById('install'),ih=document.getElementById('install-hint');
+  if(!matchMedia('(display-mode: standalone)').matches)ih.hidden=false;
+  addEventListener('beforeinstallprompt',e=>{e.preventDefault();ask=e;ib.hidden=false;ih.hidden=true;});
+  ib.addEventListener('click',()=>{if(!ask)return;ask.prompt();ask.userChoice.finally(()=>{ask=null;ib.hidden=true;});});
+  addEventListener('appinstalled',()=>{ib.hidden=true;ih.hidden=true;});
+})();
+</script>
+</body>
+</html>
