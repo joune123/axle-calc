@@ -210,10 +210,10 @@ input,select,button,textarea{font:inherit;color:inherit}
 .g-tick{fill:var(--muted);font:500 9.5px var(--num)}
 .g-name{fill:var(--ink);font:500 11px var(--body)}
 .g-sub{fill:var(--muted);font:500 9.5px var(--num)}
-.g-val{fill:var(--ink);font:600 10.5px var(--num);paint-order:stroke;stroke:var(--surface);stroke-width:3px;stroke-linejoin:round}
+.g-val{fill:var(--ink);font:600 10.5px var(--num)}
 .g-st{fill:var(--muted);font:500 10px var(--body)}
 .g-ref{fill:none;stroke:var(--ink);stroke-width:1.2;stroke-dasharray:4 3}
-.g-reft{fill:var(--ink);font:700 10px var(--body);paint-order:stroke;stroke:var(--surface);stroke-width:3px;stroke-linejoin:round}
+.g-reft{fill:var(--ink);font:700 10px var(--body)}
 .g-ic{fill:none;stroke:var(--surface);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 .g-hit{fill:var(--ink);fill-opacity:0;outline-offset:-2px}
 .g-hit:hover,.g-hit:focus-visible{fill-opacity:.06}
@@ -241,7 +241,7 @@ input,select,button,textarea{font:inherit;color:inherit}
 </section>
 
 <style>
-.view svg{display:block;width:100%;height:auto;margin-top:8px}
+.view svg,.view canvas{display:block;width:100%;height:auto;margin-top:8px}
 .p3{stroke:var(--surface);stroke-width:.6;stroke-linejoin:round}
 .g-ground{fill:var(--ground)}
 .c-cab,.c-frame{fill:var(--muted)}
@@ -256,7 +256,7 @@ input,select,button,textarea{font:inherit;color:inherit}
 </style>
 <section class="card sheet view">
   <h2>그림 5. 입체도</h2>
-  <svg id="view3d" viewBox="0 0 360 230" role="img" aria-label="차량과 화물의 입체 그림"></svg>
+  <canvas id="view3d" width="720" height="460" role="img" aria-label="차량과 화물의 입체 그림"></canvas>
   <div class="yaw"><label for="yaw">돌려 보기</label><input id="yaw" type="range" min="0" max="360" step="5" value="325"></div>
   <p class="hint">바퀴 가운데 색이 그 바퀴의 상태입니다. 초록은 기준 이내, 주황은 허용오차, 빨강은 초과입니다. 적재함 바닥 색은 그 자리의 프레임이 받는 힘입니다. 붉을수록 많이 받는 곳이고, 예시 단면으로 계산한 참고용입니다.</p>
 </section>
@@ -446,6 +446,8 @@ details.card>summary{font-weight:700;cursor:pointer}
     <li>참고용입니다. 실제 계근 값과 맞춰 본 도구가 아니며, 단속은 계근 값으로 판단합니다. 유압 모듈 트레일러, 주행 중 흔들림, 결박 강도는 다루지 않습니다.</li>
   </ul>
 </details>
+
+<p class="hint" id="ver"></p>
 
 </main>
 <nav class="tabs" id="tabs" aria-label="화면 고르기">
@@ -1425,6 +1427,11 @@ function renderVerdict(res){
   $('m-desc').textContent=MDESC[st.method]+back;
 }
 const heat=r=>`color-mix(in oklab,var(--over) ${Math.round(100*Math.min(1,Math.max(0,r)))}%,var(--line))`;
+// 두 색(#rrggbb)을 t만큼 섞는다. 캔버스에서는 CSS 변수와 color-mix를 쓸 수 없어서 직접 계산한다
+function mixHex(a,b,t){
+  const h=x=>{x=x.replace('#','');if(x.length===3)x=x.replace(/./g,'$&$&');return[0,2,4].map(i=>parseInt(x.slice(i,i+2),16));},p=h(a),q=h(b);
+  return 'rgb('+p.map((v,i)=>Math.round(v+(q[i]-v)*t)).join(',')+')';
+}
 function render3D(res,fd){
   const v=st.v,W=360,H=230,th=yaw*Math.PI/180,sn=Math.sin(th),cs=Math.cos(th),ph=28*Math.PI/180,cph=Math.cos(ph),sph=Math.sin(ph);
   const cx=(res.front+res.tail)/2,span=res.tail-res.front;
@@ -1464,7 +1471,7 @@ function render3D(res,fd){
       segs.sort((a,c)=>dir(a[0],c[0])).forEach(([a,c])=>{
         let r=0;
         for(let i=0;i<fb.xs.length;i++)if(fb.xs[i]>=a-0.03&&fb.xs[i]<=c+0.03&&fb.ratio[i]>r)r=fb.ratio[i];
-        boxp(a,c,-v.Bw/2,v.Bw/2,p.z0,p.z1,'c-deck',heat(r));
+        boxp(a,c,-v.Bw/2,v.Bw/2,p.z0,p.z1,'c-deck',Math.min(1,Math.max(0,r)));
       });
     });
     st.cargo.filter(c=>Math.min(res.decks.length-1,c.on||0)===di).map(c=>({c,w:-(dk.x0+c.d+c.len/2-cx)*sn+c.y*cs})).sort((p,q)=>q.w-p.w)
@@ -1485,7 +1492,20 @@ function render3D(res,fd){
   let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;
   for(const[pts]of polys)for(const[x,y]of pts){if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;}
   const ox=W/2-(x0+x1)/2*s,oy=H/2-(y0+y1)/2*s;
-  $('view3d').innerHTML=polys.map(([pts,cls,fill])=>`<polygon class="${cls}"${fill?` style="fill:${fill}"`:''} points="${pts.map(([x,y])=>(x*s+ox).toFixed(1)+','+(y*s+oy).toFixed(1)).join(' ')}"/>`).join('');
+  const cv=$('view3d'),kx=Math.min(3,window.devicePixelRatio||1)*(cv.clientWidth||W)/W,tk=getComputedStyle(document.documentElement),tok=n=>tk.getPropertyValue(n).trim();
+  if(cv.width!==Math.round(W*kx)){cv.width=Math.round(W*kx);cv.height=Math.round(H*kx);}
+  const g=cv.getContext('2d'),edge=tok('--surface'),mute=tok('--muted'),over=tok('--over'),line=tok('--line');
+  const col={'g-ground':tok('--ground'),'c-cab':mute,'c-frame':mute,'c-deck':mute,'c-cargo':tok('--accent'),'c-tire':tok('--tire'),'q-ok':tok('--ok'),'q-warn':tok('--warn'),'q-over':over};
+  g.setTransform(kx,0,0,kx,0,0);g.clearRect(0,0,W,H);g.lineJoin='round';g.lineWidth=0.6;
+  for(const[pts,cls,fill]of polys){
+    g.beginPath();
+    pts.forEach(([x,y],i)=>{if(i)g.lineTo(x*s+ox,y*s+oy);else g.moveTo(x*s+ox,y*s+oy);});
+    g.closePath();
+    const base=cls.replace('p3 ','');
+    if(base==='sh'||base==='hi'){g.fillStyle=base==='sh'?'rgba(0,0,0,.22)':'rgba(255,255,255,.14)';g.fill();continue;}
+    g.fillStyle=fill!=null?mixHex(line,over,fill):col[base]||mute;g.fill();
+    if(cls.indexOf('p3')===0){g.strokeStyle=edge;g.stroke();}
+  }
 }
 function renderTop(res){
   const v=st.v,W=360,cx=180,span=res.tail-res.front,k=Math.min(36,560/span),top=24,H=top+span*k+12;
@@ -1705,7 +1725,7 @@ function renderCharts(res){
     const y=top+i*rowH,my=y+rowH/2+4,q=a.lifted?'ok':a.load<-1e-9?'over':statusOf(a.load,LIMIT.axle),w=X(a.load)-x0;
     s+=`<text class="g-name" x="0" y="${my}">${a.label}</text>`;
     if(a.lifted)s+=`<text class="g-tick" x="${x0+5}" y="${my}">올린 축</text>`;
-    else s+=`<path class="q-${q}" d="${barPath(x0,y+6,w,14)}"/><text class="g-val" x="${(x0+Math.max(0,w)+5).toFixed(1)}" y="${my}">${f1(a.load)}</text>`;
+    else s+=`<path class="q-${q}" d="${barPath(x0,y+6,w,14)}"/><text class="g-val" x="298" y="${my}" text-anchor="end">${f1(a.load)}</text>`;
     s+=glyph(q,308,y+rowH/2)+`<text class="g-st" x="318" y="${my}">${a.lifted?'올림':ST_TXT[q]}</text>`;
     s+=`<rect class="g-hit" x="0" y="${y}" width="360" height="${rowH}" tabindex="0" data-v="${a.label} ${f2(a.load)} t" data-tip="${a.lifted?'올린 축':`왼쪽 ${f2(a.left)} t, 오른쪽 ${f2(a.right)} t. 기준 10 t, 허용오차 11 t`}"/>`;
   });
@@ -1720,7 +1740,7 @@ function renderCharts(res){
   items.forEach(([name,sub,pv,q],i)=>{
     const y=top+i*rh,my=y+rh/2,w=U(pv)-u0,pct=Math.round(pv*100);
     s+=`<text class="g-name" x="0" y="${my-1}">${name}</text><text class="g-sub" x="0" y="${my+11}">${sub}</text>`;
-    s+=`<path class="q-${q}" d="${barPath(u0,my-6,w,12)}"/><text class="g-val" x="${(u0+Math.max(0,w)+5).toFixed(1)}" y="${my+4}">${pct}%</text>`;
+    s+=`<path class="q-${q}" d="${barPath(u0,my-6,w,12)}"/><text class="g-val" x="298" y="${my+4}" text-anchor="end">${pct}%</text>`;
     s+=glyph(q,308,my)+`<text class="g-st" x="318" y="${my+4}">${q==='warn'&&i===6?'주의':ST_TXT[q]}</text>`;
     s+=`<rect class="g-hit" x="0" y="${y}" width="360" height="${rh}" tabindex="0" data-v="${name} ${pct}%" data-tip="${sub}"/>`;
   });
@@ -2084,6 +2104,15 @@ $('tabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if
 document.addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g)showTab(g.dataset.go);});
 $('bar').addEventListener('click',()=>showTab('res'));
 showTab('car');
+const APP_VER='버전 7 (2026-12-05)';
+(function(){
+  const d=document.createElement('div');
+  d.style.cssText='display:none;background-color:canvas;color-scheme:light';document.body.append(d);
+  const auto=getComputedStyle(d).backgroundColor!=='rgb(255, 255, 255)',mq=matchMedia('(prefers-color-scheme: dark)');
+  $('ver').textContent=APP_VER+', 화면 모드 '+(mq.matches?'어두움':'밝음')+', 브라우저의 자동 어둡게 '+(auto?'켜짐':'꺼짐');
+  d.remove();
+  mq.addEventListener('change',()=>update());
+})();
 
 saved=readSaved();
 renderSaved();
@@ -2091,7 +2120,11 @@ load('flat3');
 </script>
 <script>
 // 앱처럼 설치하고 인터넷이 끊겨도 열리게 한다. https 주소나 내 컴퓨터(localhost)에서만 동작
-if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol))navigator.serviceWorker.register('sw.js').catch(()=>{});
+if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){
+  // 새 버전이 받아지면 화면을 한 번 다시 열어 바로 반영한다
+  if(navigator.serviceWorker.controller){let done=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!done){done=true;location.reload();}});}
+  navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
 (function(){
   let ask=null;
   const ib=document.getElementById('install'),ih=document.getElementById('install-hint');
