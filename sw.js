@@ -1,5 +1,5 @@
 // 축하중 계산기: 앱 파일을 기기에 저장해 인터넷이 끊겨도 열리게 한다. 내용을 바꾸면 아래 이름의 숫자를 올린다
-const C='axle-v8',SHELL=['./','./index.html','./manifest.webmanifest','./icon-192.png','./icon-512.png'];
+const C='axle-v9',SHELL=['./','./index.html','./manifest.webmanifest','./icon-192.png','./icon-512.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(SHELL)).then(()=>self.skipWaiting()));});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==C).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));});
 self.addEventListener('fetch',e=>{

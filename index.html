@@ -107,7 +107,7 @@ input,select,button,textarea{font:inherit;color:inherit}
   <select id="preset">
     <optgroup label="트랙터 + 트레일러">
       <option value="flat3">평판 트레일러 3축</option>
-      <option value="low3">로우베드 3축 + 굴착기</option>
+      <option value="low3">로우베드 3축</option>
       <option value="cont3">컨테이너 샤시 3축 (40피트)</option>
       <option value="tank3">탱크로리 3축</option>
       <option value="dump3">덤프 트레일러 3축</option>
@@ -116,7 +116,7 @@ input,select,button,textarea{font:inherit;color:inherit}
     <optgroup label="카고트럭">
       <option value="cargo5">카고 5축 (앞 2축, 뒤 3축)</option>
       <option value="cargo3">카고 3축 (앞 1축, 뒤 2축)</option>
-      <option value="self5">셀프로더 5축 + 굴착기</option>
+      <option value="self5">셀프로더 5축</option>
       <option value="full">카고 3축 + 풀트레일러 3축</option>
     </optgroup>
     <optgroup label="내 차량" id="opt-my"></optgroup>
@@ -174,7 +174,7 @@ input,select,button,textarea{font:inherit;color:inherit}
   <div id="cargo-list"></div>
   <button type="button" id="optimize" class="btn primary">가장 좋은 위치 찾기</button>
   <p id="opt-msg" class="hint" aria-live="polite"></p>
-  <button type="button" class="btn primary" data-go="res">결과 보기</button>
+  <button type="button" class="btn primary" id="go-res" data-go="res">결과 보기</button>
 </section>
 
 <style>
@@ -204,8 +204,13 @@ input,select,button,textarea{font:inherit;color:inherit}
 <style>
 .charts{position:relative}
 .charts svg{display:block;width:100%;height:auto;margin-top:6px;touch-action:pan-y}
-/* 그래프는 흰 종이에 그린 것처럼: 카드 양옆까지 넓게 */
-.charts canvas{display:block;width:calc(100% + 28px);max-width:none;height:auto;margin:8px -14px 0;touch-action:pan-y;background:#fff;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+/* 꺾은선그래프만 크게: 카드 양옆까지 넓히고 글자를 키운다 */
+#g-pos{width:calc(100% + 20px);max-width:none;margin-left:-10px}
+#g-pos .g-tick{font-size:11.5px}
+#g-pos .g-st{font-size:11.5px}
+#g-pos .g-val{font-size:13px}
+#g-pos .g-reft{font-size:12px}
+#g-pos .g-line{stroke-width:2.8}
 .charts h3{margin-top:16px;color:var(--ink)}
 .charts h3:first-of-type{margin-top:10px}
 .g-grid{stroke:var(--line);stroke-width:1}
@@ -232,14 +237,14 @@ input,select,button,textarea{font:inherit;color:inherit}
   <svg id="g-fbd" viewBox="0 0 360 220" role="img" aria-label="옆에서 본 하중도. 짐의 무게와 위치, 축마다 걸리는 하중, 축 사이 거리"></svg>
   <p class="hint" id="g-fbd-note"></p>
   <h3>그림 2. 축마다 걸리는 무게</h3>
-  <canvas id="g-axle" role="img" aria-label="축마다 걸리는 무게 막대그래프. 같은 값이 표 2에 있습니다."></canvas>
+  <svg id="g-axle" viewBox="0 0 360 200" role="img" aria-label="축마다 걸리는 무게 막대그래프. 같은 값이 아래 바퀴별 하중 표에 있습니다."></svg>
   <h3>그림 3. 한도를 얼마나 쓰고 있나</h3>
-  <canvas id="g-use" role="img" aria-label="총중량, 축하중, 타이어, 크기, 넘어짐의 한도 사용률 막대그래프. 같은 값이 표 1에 있습니다."></canvas>
+  <svg id="g-use" viewBox="0 0 360 260" role="img" aria-label="총중량, 축하중, 타이어, 크기, 넘어짐 한도 사용률 막대그래프"></svg>
   <h3 id="g-pos-t">그림 4. 짐을 앞뒤로 옮기면</h3>
   <p class="hint">읽는 법: 가로는 짐을 싣는 자리, 세로는 그 자리에 실었을 때 가장 무거운 축에 걸리는 하중입니다. 파란 선이 빨간 점선(10 t)보다 아래에 있는 초록 구간에 실으면 통과입니다. 동그라미가 지금 자리입니다.</p>
-  <canvas id="g-pos" role="img" tabindex="0" aria-label="짐 자리에 따른 가장 무거운 축의 하중 꺾은선그래프. 좌우 화살표로 값을 읽을 수 있습니다."></canvas>
+  <svg id="g-pos" viewBox="0 0 360 180" role="img" tabindex="0" aria-label="짐 위치에 따른 가장 무거운 축의 하중. 좌우 화살표로 값을 읽을 수 있습니다."></svg>
   <p id="g-pos-note" class="hint" aria-live="polite"></p>
-  <p class="hint">그래프의 막대나 선을 누르면 그 자리의 자세한 값이 나옵니다.</p>
+  <p class="hint">막대나 곡선을 누르면 자세한 값이 나옵니다. 점선은 한도입니다.</p>
   <div id="tip" class="tip" hidden></div>
 </section>
 
@@ -449,6 +454,12 @@ details.card>summary{font-weight:700;cursor:pointer}
     <li>참고용입니다. 실제 계근 값과 맞춰 본 도구가 아니며, 단속은 계근 값으로 판단합니다. 유압 모듈 트레일러, 주행 중 흔들림, 결박 강도는 다루지 않습니다.</li>
   </ul>
 </details>
+
+<section class="card" id="empty-res">
+  <h2>아직 결과가 없습니다</h2>
+  <p class="hint">1번에서 차량을 고르고 2번에서 짐을 넣으면 여기에 결과가 나옵니다.</p>
+  <button type="button" class="btn primary" data-go="load">2번 짐 넣기로 가기</button>
+</section>
 
 <p class="hint" id="ver"></p>
 
@@ -1208,7 +1219,6 @@ function cleanEntry(o){
   v.sh={};
   if(o.v.sh&&typeof o.v.sh==='object')for(const id of['F','R','T','P','Q'])if(Array.isArray(o.v.sh[id]))v.sh[id]=o.v.sh[id].slice(0,4).map(x=>{x=+x;return isFinite(x)&&x>=0?x:1;});
   let cargo=(Array.isArray(o.cargo)?o.cargo:[]).slice(0,4).map(cleanCargo).filter(Boolean);
-  if(!cargo.length)cargo=clone(base.cargo);
   if(kind!=='full')cargo.forEach(c=>{c.on=0;});
   const brand=BRANDS.some(b=>b.id===o.brand&&b.kind===kind)?o.brand:'';
   return{name:String(o.name==null?'이름 없음':o.name).slice(0,40),v,cargo,method:['spring','fem'].includes(o.method)?'fem':'equal',brand};
@@ -1222,7 +1232,8 @@ function setState(e){
 }
 function load(key){
   if(key.indexOf('my:')===0){const e=saved[+key.slice(3)];if(e)setState(e);return;}
-  setState({...PRESETS[key],key});
+  // 예시 짐은 넣지 않는다. 짐은 사용자가 2번에서 직접 넣는다
+  setState({v:PRESETS[key].v,cargo:[],key});
 }
 function renderBrand(){
   const sel=$('brand'),list=BRANDS.filter(b=>b.kind===st.v.kind),groups={};
@@ -1326,7 +1337,7 @@ function renderCargo(){
     <div class="c-head"><b>${i+1}번${c.name?' '+esc(c.name):''}</b>
       <select id="cargo-kind-${i}" data-s="kind" aria-label="${i+1}번 종류">${opt('box',c.kind,'일반 화물')}${opt('track',c.kind,'장비 (무게중심 지정)')}${opt('wheel',c.kind,'장비 (축 무게로 계산)')}</select>
       ${full?`<select id="cargo-on-${i}" data-s="on" aria-label="${i+1}번 싣는 곳">${opt(0,c.on,'트럭에')}${opt(1,c.on,'트레일러에')}</select>`:''}
-      ${st.cargo.length>1?`<button type="button" class="btn link" data-act="del" aria-label="${i+1}번 삭제">삭제</button>`:''}
+      <button type="button" class="btn link" data-act="del" aria-label="${i+1}번 삭제">삭제</button>
     </div>
     <div class="c-grid">${f}</div>
     <p class="c-info" id="cargo-info-${i}"></p>
@@ -1339,6 +1350,8 @@ function renderCargo(){
     <div class="nudge"><button type="button" data-n="y" data-s="-0.05" aria-label="${i+1}번 짐을 왼쪽으로 5 cm">◀ 왼쪽</button><input id="cargo-y-${i}" data-f="y" type="range" min="${-my}" max="${my}" step="0.05" value="${c.y}"${my===0?' disabled':''}><button type="button" data-n="y" data-s="0.05" aria-label="${i+1}번 짐을 오른쪽으로 5 cm">오른쪽 ▶</button></div>
   </div>`;}).join('');
   st.cargo.forEach((c,i)=>syncCargo(i));
+  if(!st.cargo.length)$('cargo-list').innerHTML='<p class="hint">아직 짐이 없습니다. 위의 장비 목록에서 고르거나 "화물 추가"를 눌러 넣으세요.</p>';
+  $('go-res').disabled=$('optimize').disabled=!st.cargo.length;
   $('add-cargo').disabled=st.cargo.length>=4;
 }
 function syncCargo(i,skip){
@@ -1709,113 +1722,88 @@ function renderFrame(res,fd){
   $('f-how').textContent=res.method==='fem'?'지금 축하중은 프레임이 휘는 것까지 넣어 유한요소법으로 푼 값이고, 보에 그은 가는 선이 요소 경계입니다.':'지금 축하중은 축들이 짐을 나눠 받는다고 보고 구했고, 그 하중으로 굽힘모멘트와 응력을 그렸습니다. 위에서 "축마다 따로"를 고르면 프레임이 휘는 것까지 넣어 축하중을 다시 나눕니다.';
   $('sec-out').textContent=`주보 ${st.v.bn}개 합계: 단면2차모멘트 ${Math.round(sec.I*1e8).toLocaleString('ko-KR')} cm⁴, 단면계수 ${Math.round(sec.Z*1e6).toLocaleString('ko-KR')} cm³`;
 }
-// ---- 결과 그래프: 흰 바탕 그림판(캔버스)에 직접 그린다. 폰의 화면 모드나 자동 색 바꿈과 상관없이 늘 같은 모습 ----
-const CH={ink:'#11161b',mute:'#55606c',grid:'#dfe3e8',rule:'#eef1f4',ok:'#1a7a44',warn:'#c27a00',over:'#c62a20',line:'#1c4f80',band:'rgba(26,122,68,.16)',font:'system-ui,"Apple SD Gothic Neo","Malgun Gothic",sans-serif'};
-const chartHit={};
+// ---- 결과 그래프 ----
+const ST_TXT={ok:'이내',warn:'허용오차',over:'초과'};
+const glyph=(q,x,y)=>`<g transform="translate(${x} ${y})"><circle class="q-${q}" r="6"/><path class="g-ic" d="${q==='ok'?'M-3 0l2.2 2.4l3.8-4.6':q==='warn'?'M0-3.2v3.6M0 2.6v.6':'M-2.5-2.5l5 5M2.5-2.5l-5 5'}"/></g>`;
+const barPath=(x0,y,w,h)=>{if(!(w>0.3))return'';const r=Math.min(4,w,h/2);return `M${x0} ${y}h${(w-r).toFixed(1)}a${r} ${r} 0 0 1 ${r} ${r}v${(h-2*r).toFixed(1)}a${r} ${r} 0 0 1 ${-r} ${r}H${x0}z`;};
 let posGeo=null;
-function chartCtx(id,W,H){
-  const c=$(id),k=Math.min(3,window.devicePixelRatio||1)*(c.clientWidth||W)/W;
-  c.width=Math.round(W*k);c.height=Math.round(H*k);
-  const g=c.getContext('2d');
-  g.setTransform(k,0,0,k,0,0);g.fillStyle='#fff';g.fillRect(0,0,W,H);g.textBaseline='middle';g.lineJoin='round';
-  return g;
-}
-const txt=(g,s,x,y,o)=>{o=o||{};g.font=(o.b?'700 ':'500 ')+(o.s||12)+'px '+CH.font;g.fillStyle=o.c||CH.ink;g.textAlign=o.a||'left';g.fillText(s,x,y);};
-const seg=(g,x0,y0,x1,y1,c,w,d)=>{g.save();if(d)g.setLineDash([5,4]);g.strokeStyle=c;g.lineWidth=w||1;g.beginPath();g.moveTo(x0,y0);g.lineTo(x1,y1);g.stroke();g.restore();};
-const dot=(g,x,y,r,c)=>{g.fillStyle=c;g.beginPath();g.arc(x,y,r,0,7);g.fill();};
-function rbar(g,x,y,w,h,c){
-  if(w<=0.5)return;
-  const r=Math.min(4,w,h/2);
-  g.fillStyle=c;g.beginPath();g.moveTo(x,y);g.lineTo(x+w-r,y);g.quadraticCurveTo(x+w,y,x+w,y+r);g.lineTo(x+w,y+h-r);g.quadraticCurveTo(x+w,y+h,x+w-r,y+h);g.lineTo(x,y+h);g.closePath();g.fill();
-}
-// 범례 한 줄. 항목은 [모양, 색, 글]
-function legend(g,items,x,y){
-  for(const[kind,c,label]of items){
-    if(kind==='box'){g.fillStyle=c;g.fillRect(x,y-6,13,12);g.strokeStyle=CH.grid;g.lineWidth=1;g.strokeRect(x,y-6,13,12);}
-    else if(kind==='dot')dot(g,x+6,y,5,c);
-    else seg(g,x,y,x+18,y,c,2.5,kind==='dash');
-    const lx=x+(kind==='box'||kind==='dot'?17:22);
-    txt(g,label,lx,y,{s:11,c:CH.mute});
-    x=lx+g.measureText(label).width+11;
-  }
-}
-// 가로 막대그래프. rows: {name, sub, v, q, label, word, none, tipV, tip}
-function barChart(id,rows,o){
-  const W=360,rh=o.sub?46:40,top=62,x0=106,x1=282,bot=46,H=top+rows.length*rh+bot,g=chartCtx(id,W,H),X=v=>x0+(x1-x0)*Math.min(o.max,Math.max(0,v))/o.max;
-  legend(g,[['box',CH.ok,'이내'],['box',CH.warn,o.warnLabel],['box',CH.over,'초과'],['dash',CH.ink,o.refLabel]],8,16);
-  txt(g,o.head,8,top-12,{s:11,c:CH.mute,b:true});txt(g,o.valHead,W-8,top-12,{s:11,c:CH.mute,b:true,a:'right'});
-  seg(g,8,top,W-8,top,CH.ink,1.2);
-  for(const t of o.ticks){const x=X(t);seg(g,x,top,x,H-bot,CH.grid,1);txt(g,o.fmt(t),x,H-bot+12,{s:11,c:CH.mute,a:'center'});}
-  rows.forEach((r,i)=>{
-    const y=top+i*rh,my=y+rh/2;
-    if(i)seg(g,8,y,W-8,y,CH.rule,1);
-    txt(g,r.name,8,r.sub?my-8:my,{s:13,b:true});
-    if(r.sub)txt(g,r.sub,8,my+9,{s:10.5,c:CH.mute});
-    if(r.none)txt(g,r.none,x0+4,my,{s:11,c:CH.mute});else rbar(g,x0,my-9,X(r.v)-x0,18,CH[r.q]);
-    txt(g,r.label,W-8,r.word?my-8:my,{s:13,b:true,a:'right'});
-    if(r.word)txt(g,r.word,W-8,my+9,{s:11,b:true,c:CH[r.q],a:'right'});
-  });
-  seg(g,x0,top,x0,H-bot,CH.ink,1.2);
-  seg(g,X(o.ref),top-6,X(o.ref),H-bot,CH.ink,1.6,true);
-  txt(g,o.xTitle,(x0+x1)/2,H-14,{s:11.5,b:true,a:'center'});
-  chartHit[id]={W,H,top,rh,rows};
-}
-// 꺾은선그래프: 짐을 앞뒤로 옮길 때 가장 무거운 축의 하중. hi는 눌러 본 자리
-function lineChart(pts,cur,ni,runs,hi){
-  const W=360,H=340,L=52,R=346,T=52,B=268,g=chartCtx('g-pos',W,H),dmax=pts[pts.length-1].d;
-  let lo=10,up=10;
-  for(const p of pts){if(p.max<lo)lo=p.max;if(p.max>up)up=p.max;}
-  lo=Math.floor(lo-0.5);up=Math.ceil(up+0.5);
-  const step=up-lo>12?5:up-lo>6?2:1,PX=x=>L+(R-L)*x/dmax,PY=v=>B-(B-T)*(v-lo)/(up-lo);
-  legend(g,[['line',CH.line,'가장 무거운 축'],['dash',CH.over,'기준 10 t'],['box',CH.band,'통과 구간'],['dot',CH.line,'지금']],8,16);
-  for(const[a,b]of runs){
-    const xa=PX(a>0?(pts[a].d+pts[a-1].d)/2:0),xb=PX(b<pts.length-1?(pts[b].d+pts[b+1].d)/2:dmax);
-    g.fillStyle=CH.band;g.fillRect(xa,T,xb-xa,B-T);
-  }
-  for(let v=Math.ceil(lo/step)*step;v<=up;v+=step){seg(g,L,PY(v),R,PY(v),CH.grid,1);txt(g,String(v),L-7,PY(v),{s:11.5,c:CH.mute,a:'right'});}
-  for(let i=0;i<=4;i++){const x=dmax*i/4;seg(g,PX(x),T,PX(x),B,CH.grid,1);txt(g,f1(x),PX(x),B+13,{s:11.5,c:CH.mute,a:i===0?'left':i===4?'right':'center'});}
-  seg(g,L,T,L,B,CH.ink,1.3);seg(g,L,B,R,B,CH.ink,1.3);
-  txt(g,'짐 앞끝의 자리: 적재함 앞끝에서 잰 거리 (m)',(L+R)/2,B+36,{s:11.5,b:true,a:'center'});
-  g.save();g.translate(15,(T+B)/2);g.rotate(-Math.PI/2);txt(g,'가장 무거운 축의 하중 (t)',0,0,{s:11.5,b:true,a:'center'});g.restore();
-  seg(g,L,PY(10),R,PY(10),CH.over,1.8,true);
-  g.strokeStyle=CH.line;g.lineWidth=2.8;g.beginPath();
-  pts.forEach((p,i)=>{if(i)g.lineTo(PX(p.d),PY(p.max));else g.moveTo(PX(p.d),PY(p.max));});
-  g.stroke();
-  const cx=PX(cur),cy=PY(pts[ni].max),right=cx>R-90;
-  dot(g,cx,cy,8,'#fff');dot(g,cx,cy,5.5,CH.line);
-  txt(g,'지금 '+f1(pts[ni].max)+' t',cx+(right?-10:10),cy+(cy<T+26?17:-15),{s:12.5,b:true,a:right?'right':'left'});
-  if(hi!=null){const p=pts[hi],x=PX(p.d),y=PY(p.max);seg(g,x,T,x,B,CH.mute,1);dot(g,x,y,7,'#fff');g.strokeStyle=CH.line;g.lineWidth=2;g.beginPath();g.arc(x,y,5,0,7);g.stroke();}
-  posGeo={pts,cur,ni,runs,L,R,T,B,W,H,dmax,PX,PY,i:hi!=null?hi:ni,hl:hi!=null};
-}
 function renderCharts(res){
-  const ax=res.axles;
+  // 1) 축마다 걸리는 무게: 가로 막대, 점선이 기준 10 t
+  const ax=res.axles,rowH=26,top=24,x0=96,x1=258;
   let mx=12;
   for(const a of ax)if(a.load>mx)mx=a.load;
   mx=Math.ceil(mx/2)*2;
-  const ticks=[];
-  for(let t=0;t<=mx;t+=5)ticks.push(t);
-  barChart('g-axle',ax.map(a=>{
-    const q=a.lifted?'ok':a.load<-1e-9?'over':statusOf(a.load,LIMIT.axle);
-    return{name:a.label,v:a.load,q,none:a.lifted?'올린 축':'',label:a.lifted?'올림':f1(a.load)+' t',word:q==='ok'?'':q==='warn'?'허용오차':'초과',tipV:`${a.label} ${f2(a.load)} t`,tip:a.lifted?'올린 축':`왼쪽 ${f2(a.left)} t, 오른쪽 ${f2(a.right)} t. 기준 10 t, 허용오차 11 t`};
-  }),{max:mx,ticks,fmt:t=>String(t),ref:LIMIT.axle,refLabel:'기준 10 t',warnLabel:'허용오차 (10~11 t)',xTitle:'축 하나에 걸리는 하중 (t)',head:'축',valHead:'하중'});
-  barChart('g-use',checkItems(res).map(it=>({name:it.name,sub:it.val+' / '+it.lim,v:it.ratio,q:it.q,label:Math.round(it.ratio*100)+'%',word:it.q==='ok'?'':it.q==='warn'?(it.ref?'주의':'허용오차'):'초과',tipV:`${it.name} ${Math.round(it.ratio*100)}%`,tip:it.val+' / '+it.lim})),
-    {max:1.25,ticks:[0,0.5,1],fmt:t=>t*100+'%',ref:1,refLabel:'한도 100%',warnLabel:'허용오차, 주의',xTitle:'한도를 얼마나 썼나 (%)',head:'항목',valHead:'사용률'});
+  const H=top+ax.length*rowH+20,X=t=>x0+(x1-x0)*Math.min(mx,Math.max(0,t))/mx;
+  let s='';
+  for(let t=0;t<=mx;t+=5)s+=`<path class="g-grid" d="M${X(t).toFixed(1)} ${top}V${H-20}"/><text class="g-tick" x="${X(t).toFixed(1)}" y="${H-7}" text-anchor="middle">${t}</text>`;
+  s+=`<text class="g-tick" x="${x1+8}" y="${H-7}">t</text>`;
+  ax.forEach((a,i)=>{
+    const y=top+i*rowH,my=y+rowH/2+4,q=a.lifted?'ok':a.load<-1e-9?'over':statusOf(a.load,LIMIT.axle),w=X(a.load)-x0;
+    s+=`<text class="g-name" x="0" y="${my}">${a.label}</text>`;
+    if(a.lifted)s+=`<text class="g-tick" x="${x0+5}" y="${my}">올린 축</text>`;
+    else s+=`<path class="q-${q}" d="${barPath(x0,y+6,w,14)}"/><text class="g-val" x="298" y="${my}" text-anchor="end">${f1(a.load)}</text>`;
+    s+=glyph(q,308,y+rowH/2)+`<text class="g-st" x="318" y="${my}">${a.lifted?'올림':ST_TXT[q]}</text>`;
+    s+=`<rect class="g-hit" x="0" y="${y}" width="360" height="${rowH}" tabindex="0" data-v="${a.label} ${f2(a.load)} t" data-tip="${a.lifted?'올린 축':`왼쪽 ${f2(a.left)} t, 오른쪽 ${f2(a.right)} t. 기준 10 t, 허용오차 11 t`}"/>`;
+  });
+  s+=`<path class="g-ref" d="M${X(10).toFixed(1)} ${top-5}V${H-20}"/><text class="g-reft" x="${X(10).toFixed(1)}" y="${top-9}" text-anchor="middle">기준 10 t</text>`;
+  let el=$('g-axle');
+  el.setAttribute('viewBox',`0 0 360 ${H}`);el.innerHTML=s;
+  // 2) 한도 사용률: 모든 항목을 한도 = 100%로 맞춰 한 눈금에
+  const items=checkItems(res).map(it=>[it.name,it.val+' / '+it.lim,it.ratio,it.q]);
+  const rh=32,u0=116,u1=244,UH=top+items.length*rh+20,U=p=>u0+(u1-u0)*Math.min(1.2,Math.max(0,p));
+  s='';
+  for(const t of[0,0.5,1])s+=`<path class="g-grid" d="M${U(t)} ${top}V${UH-20}"/><text class="g-tick" x="${U(t)}" y="${UH-7}" text-anchor="middle">${t*100}%</text>`;
+  items.forEach(([name,sub,pv,q],i)=>{
+    const y=top+i*rh,my=y+rh/2,w=U(pv)-u0,pct=Math.round(pv*100);
+    s+=`<text class="g-name" x="0" y="${my-1}">${name}</text><text class="g-sub" x="0" y="${my+11}">${sub}</text>`;
+    s+=`<path class="q-${q}" d="${barPath(u0,my-6,w,12)}"/><text class="g-val" x="298" y="${my+4}" text-anchor="end">${pct}%</text>`;
+    s+=glyph(q,308,my)+`<text class="g-st" x="318" y="${my+4}">${q==='warn'&&i===6?'주의':ST_TXT[q]}</text>`;
+    s+=`<rect class="g-hit" x="0" y="${y}" width="360" height="${rh}" tabindex="0" data-v="${name} ${pct}%" data-tip="${sub}"/>`;
+  });
+  s+=`<path class="g-ref" d="M${U(1)} ${top-5}V${UH-20}"/><text class="g-reft" x="${U(1)}" y="${top-9}" text-anchor="middle">한도</text>`;
+  el=$('g-use');
+  el.setAttribute('viewBox',`0 0 360 ${UH}`);el.innerHTML=s;
+  // 3) 가장 무거운 짐을 앞뒤로 옮기면: 가장 무거운 축의 하중 곡선, 초록 띠가 통과 구간
   let ci=0;
   st.cargo.forEach((c,i)=>{if(wOf(c)>wOf(st.cargo[ci]))ci=i;});
   const pts=st.cargo.length?sweep(st.v,st.cargo,ci,st.method,48):[];
+  el=$('g-pos');
   $('g-pos-t').textContent='그림 4. '+(st.cargo.length>1?`${ci+1}번 짐을`:'짐을')+' 앞뒤로 옮기면';
   if(pts.length<2){
-    const g=chartCtx('g-pos',360,60);
-    txt(g,st.cargo.length?'짐이 적재함 길이를 다 차지해서 옮길 자리가 없습니다.':'짐이 없습니다.',180,30,{s:12,c:CH.mute,a:'center'});
-    posGeo=null;$('g-pos-note').textContent='';
+    el.setAttribute('viewBox','0 0 360 4');el.innerHTML='';posGeo=null;
+    $('g-pos-note').textContent=st.cargo.length?'짐이 적재함 길이를 다 차지해서 옮길 자리가 없습니다.':'짐이 없습니다.';
     return;
   }
+  const L=34,R=350,T=18,Bt=262,dmax=pts[pts.length-1].d,cur=st.cargo[ci].d;
+  let lo=10,hi=10;
+  for(const p of pts){if(p.max<lo)lo=p.max;if(p.max>hi)hi=p.max;}
+  lo=Math.floor(lo-0.5);hi=Math.ceil(hi+0.5);
+  const step=hi-lo>12?5:hi-lo>6?2:1,PX=x=>L+(R-L)*x/dmax,PY=v=>Bt-(Bt-T)*(v-lo)/(hi-lo);
+  s='';
+  // 통과 구간 띠
   const runs=[];let st0=-1;
   pts.forEach((p,i)=>{if(p.ok&&st0<0)st0=i;if((!p.ok||i===pts.length-1)&&st0>=0){runs.push([st0,p.ok?i:i-1]);st0=-1;}});
-  const cur=st.cargo[ci].d;
+  for(const[a,b]of runs){
+    const xa=PX(a>0?(pts[a].d+pts[a-1].d)/2:0),xb=PX(b<pts.length-1?(pts[b].d+pts[b+1].d)/2:dmax);
+    s+=`<rect class="g-okband" x="${xa.toFixed(1)}" y="${T}" width="${(xb-xa).toFixed(1)}" height="${Bt-T}"/>`;
+    const mid=pts[Math.round((a+b)/2)];
+    if(xb-xa>44)s+=`<text class="g-st" x="${((xa+xb)/2).toFixed(1)}" y="${PY(mid.max)>(T+Bt)/2?T+13:Bt-6}" text-anchor="middle">통과 구간</text>`;
+  }
+  for(let v=Math.ceil(lo/step)*step;v<=hi;v+=step)s+=`<path class="g-grid" d="M${L} ${PY(v).toFixed(1)}H${R}"/><text class="g-tick" x="${L-5}" y="${(PY(v)+3.5).toFixed(1)}" text-anchor="end">${v}</text>`;
+  s+=`<text class="g-tick" x="${L-5}" y="${T-6}" text-anchor="end">t</text>`;
+  for(const x of[0,dmax/2,dmax])s+=`<text class="g-tick" x="${PX(x).toFixed(1)}" y="${Bt+14}" text-anchor="${x===0?'start':x===dmax?'end':'middle'}">${f1(x)} m</text>`;
+  s+=`<text class="g-st" x="${(L+R)/2}" y="${Bt+30}" text-anchor="middle">가로: 짐 앞끝의 자리 (m), 세로: 가장 무거운 축 (t)</text>`;
+  // 기준 글자는 곡선에서 먼 쪽 끝에, 곡선이 기준보다 위에 있으면 점선 아래에 적는다
+  const e0=pts[0].max-10,e1=pts[pts.length-1].max-10,farL=Math.abs(e0)>Math.abs(e1),refUp=(farL?e0:e1)<0;
+  s+=`<path class="g-ref" d="M${L} ${PY(10).toFixed(1)}H${R}"/><text class="g-reft" x="${farL?L+5:R-3}" y="${(PY(10)+(refUp?-6:15)).toFixed(1)}" text-anchor="${farL?'start':'end'}">기준 10 t</text>`;
+  s+=`<path class="g-line" d="${pts.map((p,i)=>(i?'L':'M')+PX(p.d).toFixed(1)+' '+PY(p.max).toFixed(1)).join('')}"/>`;
   let ni=0;
   pts.forEach((p,i)=>{if(Math.abs(p.d-cur)<Math.abs(pts[ni].d-cur))ni=i;});
-  lineChart(pts,cur,ni,runs,null);
+  const cxp=PX(cur),cyp=PY(pts[ni].max),anc=cxp>R-70?'end':cxp<L+70?'start':'middle';
+  s+=`<circle class="g-dot" cx="${cxp.toFixed(1)}" cy="${cyp.toFixed(1)}" r="5"/><text class="g-val" x="${cxp.toFixed(1)}" y="${(cyp<T+22?cyp+17:cyp-10).toFixed(1)}" text-anchor="${anc}">지금 ${f1(pts[ni].max)} t</text>`;
+  s+=`<g id="g-cross" visibility="hidden"><path class="g-cross" d=""/><circle class="g-dot" r="4"/></g>`;
+  el.setAttribute('viewBox',`0 0 360 ${Bt+38}`);el.innerHTML=s;
+  posGeo={pts,L,R,T,Bt,dmax,PX,PY,i:ni};
   let note;
   if(runs.length===1&&runs[0][0]===0&&runs[0][1]===pts.length-1)note='어디에 실어도 축하중과 타이어가 기준 안입니다.';
   else if(runs.length)note='적재함 앞끝에서 '+runs.map(([a,b])=>`${f1(pts[a].d)} m ~ ${f1(pts[b].d)} m`).join(', ')+' 사이에 실으면 축하중과 타이어가 기준 안입니다. 지금 자리는 '+f1(cur)+' m입니다.';
@@ -1834,6 +1822,7 @@ function update(){
   last=compute(st.v,st.cargo,st.method);
   lastFd=frameDiagram(st.v,st.cargo,last);
   renderVerdict(last);renderReport(last);chartFbd(last);renderCharts(last);render3D(last,lastFd);renderTop(last);renderRows(last);renderFrame(last,lastFd);renderCalDiff(last);
+  applyTab();
 }
 const clearMsg=()=>{$('opt-msg').textContent='';};
 
@@ -2087,56 +2076,62 @@ function showTip(cx,cy,strong,rest){
   tipEl.style.left=Math.max(4,Math.min(box.width-w-4,cx-box.left-w/2))+'px';
   tipEl.style.top=Math.max(0,cy-box.top-h-12)+'px';
 }
-const hideTip=()=>{tipEl.hidden=true;if(posGeo&&posGeo.hl)lineChart(posGeo.pts,posGeo.cur,posGeo.ni,posGeo.runs,null);};
+const hideTip=()=>{tipEl.hidden=true;const g=$('g-cross');if(g)g.setAttribute('visibility','hidden');};
 function posTip(i){
-  if(!posGeo)return;
-  i=Math.max(0,Math.min(posGeo.pts.length-1,i));
-  lineChart(posGeo.pts,posGeo.cur,posGeo.ni,posGeo.runs,i);
-  const p=posGeo.pts[i],box=$('g-pos').getBoundingClientRect(),k=box.width/posGeo.W;
-  showTip(box.left+posGeo.PX(p.d)*k,box.top+posGeo.PY(p.max)*k,`${f1(p.max)} t`,`앞끝에서 ${f1(p.d)} m에 실으면 ${p.label}이 가장 무겁습니다. ${p.ok?'기준 안':'기준 넘음'}`);
+  const g=posGeo,cr=$('g-cross');
+  if(!g||!cr)return;
+  i=Math.max(0,Math.min(g.pts.length-1,i));g.i=i;
+  const p=g.pts[i],x=g.PX(p.d),y=g.PY(p.max),box=$('g-pos').getBoundingClientRect(),k=box.width/360;
+  cr.setAttribute('visibility','visible');
+  cr.firstChild.setAttribute('d',`M${x.toFixed(1)} ${g.T}V${g.Bt}`);
+  cr.lastChild.setAttribute('cx',x.toFixed(1));cr.lastChild.setAttribute('cy',y.toFixed(1));
+  showTip(box.left+x*k,box.top+y*k,`${f1(p.max)} t`,`앞끝에서 ${f1(p.d)} m에 실으면 ${p.label}이 가장 무겁습니다. ${p.ok?'기준 안':'기준 넘음'}`);
 }
+const barTip=(el,e)=>{const r=el.getBoundingClientRect();showTip(e&&e.clientX?e.clientX:r.left+r.width/2,r.top,el.dataset.v,el.dataset.tip);};
 const onChartPoint=e=>{
-  const c=e.target.closest('canvas');
-  if(!c){hideTip();return;}
-  const box=c.getBoundingClientRect();
-  if(c.id==='g-pos'){
-    if(!posGeo)return;
-    const x=(e.clientX-box.left)*posGeo.W/box.width,d=(x-posGeo.L)/(posGeo.R-posGeo.L)*posGeo.dmax;
+  const hit=e.target.closest('[data-tip]');
+  if(hit){barTip(hit,e);return;}
+  if(e.target.closest('#g-pos')&&posGeo){
+    const box=$('g-pos').getBoundingClientRect(),x=(e.clientX-box.left)*360/box.width,d=(x-posGeo.L)/(posGeo.R-posGeo.L)*posGeo.dmax;
     let ni=0;
     posGeo.pts.forEach((p,i)=>{if(Math.abs(p.d-d)<Math.abs(posGeo.pts[ni].d-d))ni=i;});
     posTip(ni);return;
-  }
-  const h=chartHit[c.id];
-  if(h){
-    const i=Math.floor(((e.clientY-box.top)*h.H/box.height-h.top)/h.rh);
-    if(i>=0&&i<h.rows.length){showTip(e.clientX,box.top+(h.top+i*h.rh)*box.height/h.H,h.rows[i].tipV,h.rows[i].tip);return;}
   }
   hideTip();
 };
 chartsEl.addEventListener('pointermove',onChartPoint);
 chartsEl.addEventListener('pointerdown',onChartPoint);
 chartsEl.addEventListener('pointerleave',hideTip);
+chartsEl.addEventListener('focusin',e=>{const hit=e.target.closest('[data-tip]');if(hit)barTip(hit);else if(e.target.id==='g-pos'&&posGeo)posTip(posGeo.i);});
+chartsEl.addEventListener('focusout',hideTip);
 $('g-pos').addEventListener('keydown',e=>{
   if(!posGeo||(e.key!=='ArrowLeft'&&e.key!=='ArrowRight'))return;
   e.preventDefault();posTip(posGeo.i+(e.key==='ArrowRight'?1:-1));
 });
-$('g-pos').addEventListener('blur',hideTip);
 document.addEventListener('scroll',hideTip,{passive:true});
 
 // 앱 화면 나누기: 맨 위 블록마다 어느 탭에서 보일지 정한다. 판정 띠는 모든 탭에 보인다
-const tabOf=el=>el.id==='bar'?'':el.matches('header')||['cal','garage','specs'].includes(el.id)?'car':el.querySelector('#cargo-list,#top')?'load':el.querySelector('#tb,#axle-rows')?'res':el.id==='charts'||el.querySelector('#view3d')?'fig':'more';
+const tabOf=el=>el.id==='bar'||el.id==='empty-res'?'':el.matches('header')||['cal','garage','specs'].includes(el.id)?'car':el.querySelector('#cargo-list,#top')?'load':el.querySelector('#tb,#axle-rows')?'res':el.id==='charts'||el.querySelector('#view3d')?'fig':'more';
 const blocks=Array.from(document.querySelectorAll('main > *')).filter(el=>el.tagName!=='STYLE');
 blocks.forEach(el=>{el.dataset.t=tabOf(el);});
+let curTab='car';
+// 짐을 넣기 전에는 결과와 그림 대신 안내를 보여 준다. 판정 띠는 짐을 넣은 뒤에 짐, 결과, 그림 화면에서만 보인다
+function applyTab(){
+  const has=!!(st&&st.cargo.length),res=curTab==='res'||curTab==='fig';
+  blocks.forEach(el=>{const t=el.dataset.t;if(t)el.classList.toggle('off',t!==curTab||(!has&&(t==='res'||t==='fig')));});
+  $('empty-res').classList.toggle('off',!(res&&!has));
+  $('bar').classList.toggle('off',!(has&&(res||curTab==='load')));
+}
 function showTab(t){
-  blocks.forEach(el=>el.classList.toggle('off',!!el.dataset.t&&el.dataset.t!==t));
+  curTab=t;applyTab();
   document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===t));
   hideTip();window.scrollTo(0,0);
 }
 $('tabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(b)showTab(b.dataset.tab);});
-document.addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g)showTab(g.dataset.go);});
+document.addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g&&!g.disabled)showTab(g.dataset.go);});
 $('bar').addEventListener('click',()=>showTab('res'));
 showTab('car');
-const APP_VER='버전 8 (2026-12-05)';
+const APP_VER='버전 9 (2026-12-05)';
 (function(){
   const d=document.createElement('div');
   d.style.cssText='display:none;background-color:canvas;color-scheme:light';document.body.append(d);
