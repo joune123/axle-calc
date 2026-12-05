@@ -36,6 +36,12 @@ input,select,textarea{font-size:16px}
 .nudge{display:grid;grid-template-columns:62px minmax(0,1fr) 62px;gap:8px;align-items:center}
 .nudge button{min-height:44px;padding:0 2px;border:1px solid var(--line);border-radius:8px;background:var(--surface);font-size:13px;cursor:pointer}
 #bar{cursor:pointer}
+.c-more{margin-top:8px}
+.c-more summary{padding:8px 0;font-size:13.5px;color:var(--muted);cursor:pointer}
+.brand{margin:6px 0 0;font-size:13px;font-weight:700;color:var(--accent)}
+.cta-row{display:grid;gap:8px;margin-top:10px}
+.cta-row .btn{display:flex;align-items:center;justify-content:center;width:100%;min-height:50px;margin:0;text-decoration:none;color:var(--ink);font-weight:700}
+.cta-row .btn.primary{color:var(--surface)}
 /* 고르기 창: 폰 기본 선택창(고르고 완료를 눌러야 함) 대신, 한 번 누르면 바로 골라지는 목록 */
 select{pointer-events:none}
 .pick{position:fixed;inset:0;z-index:40;display:flex;align-items:flex-end;justify-content:center;background:rgba(0,0,0,.5)}
@@ -114,6 +120,7 @@ input,select,button,textarea{font:inherit;color:inherit}
   <button type="button" id="install" class="btn primary" hidden>앱으로 설치 (홈 화면에 아이콘 만들기)</button>
   <p id="install-hint" class="hint" hidden>크롬 오른쪽 위 점 세 개 메뉴에서 "앱 설치"나 "홈 화면에 추가"를 누르면 주소창 없이 앱처럼 열립니다.</p>
   <p>차량을 고르고 짐을 넣으면 과적인지, 어느 바퀴에 몇 톤이 걸리는지 그래프로 바로 보여 줍니다.</p>
+  <p class="brand">만든 곳: 트럭퀸 (주)골든트럭</p>
   <label for="preset">1. 차량 고르기</label>
   <select id="preset">
     <optgroup label="트랙터 + 트레일러">
@@ -179,9 +186,9 @@ input,select,button,textarea{font:inherit;color:inherit}
 </style>
 <section class="card">
   <div class="row-head"><h2>2. 짐 넣기</h2><button type="button" id="add-cargo" class="btn">화물 추가</button></div>
-  <label for="equip" class="eq-l">장비 목록에서 골라 넣기</label>
-  <select id="equip" class="eq-s"><option value="">장비 선택</option></select>
-  <p class="hint">장비 무게와 전장, 전폭, 전고는 디벨론 제품 페이지 값입니다. 바닥에 닿는 길이, 붐이 나온 길이, 무게중심 위치는 가정이니 실제 장비에 맞게 고치세요. 괄호 안의 017, 030, 02, 06, 08, 텐은 현장에서 부르는 급입니다.</p>
+  <label for="equip" class="eq-l">목록에서 골라 넣기</label>
+  <select id="equip" class="eq-s"><option value="">컨테이너, 굴착기 등 고르기</option></select>
+  <p class="hint">컨테이너 치수는 국제 표준 바깥 치수이고 무게는 예시이니 실제 무게로 고치세요. 장비 무게와 전장, 전폭, 전고는 디벨론 제품 페이지 값입니다. 바닥에 닿는 길이, 붐이 나온 길이, 무게중심 위치는 가정이니 실제 장비에 맞게 고치세요. 괄호 안의 017, 030, 02, 06, 08, 텐은 현장에서 부르는 급입니다.</p>
   <div id="cargo-list"></div>
   <button type="button" id="optimize" class="btn primary">가장 좋은 위치 찾기</button>
   <p id="opt-msg" class="hint" aria-live="polite"></p>
@@ -210,6 +217,17 @@ input,select,button,textarea{font:inherit;color:inherit}
   <p class="cap">표 1. 검토 결과</p>
   <div id="chk" class="ctab"></div>
   <p class="hint">기준은 도로법 제77조와 같은 법 시행령 제79조의 운행 제한 값입니다. 축하중과 총중량은 단속에서 측정 오차를 감안해 10%까지 허용합니다. 넘어짐은 법 기준이 아닌 참고 값입니다.</p>
+</section>
+
+<section class="card" id="cta">
+  <h2>이 결과로 상담하기</h2>
+  <p class="hint">중고 화물차와 트레일러 상담은 트럭퀸 (주)골든트럭으로 연락하세요. 경기 평택시 청북읍.</p>
+  <div class="cta-row">
+    <a class="btn primary" href="tel:01022758949">전화 상담 010-2275-8949</a>
+    <a class="btn" href="https://pf.kakao.com/_gKlrG" target="_blank" rel="noopener">카카오톡 1:1 상담</a>
+    <button type="button" class="btn" id="share">이 결과 보내기 (카톡, 문자)</button>
+  </div>
+  <p class="hint" id="share-msg" aria-live="polite"></p>
 </section>
 
 <style>
@@ -1334,16 +1352,19 @@ function renderCalDiff(res){
 function cell(i,f,label,unit,val,extra){
   return `<label class="cell"><span>${label}</span><span class="inp"><input id="cargo-${f}-${i}" data-f="${f}" type="number" inputmode="decimal" step="0.1" value="${val}"${extra||''}><i>${unit}</i></span></label>`;
 }
+const moreOpen=new Set();
 function renderCargo(){
   const full=st.v.kind==='full',opt=(val,cur,label)=>`<option value="${val}"${String(cur)===String(val)?' selected':''}>${label}</option>`;
   $('cargo-list').innerHTML=st.cargo.map((c,i)=>{
     const my=maxY(c);
-    let f=c.kind==='wheel'
-      ?cell(i,'fa','앞축 무게','t',c.fa)+cell(i,'ra','뒤축 무게','t',c.ra)+cell(i,'wb','장비 축거','m',c.wb)+cell(i,'fo','앞끝에서 앞축까지','m',c.fo)+cell(i,'len','전체 길이','m',c.len)
+    // 먼저 꼭 필요한 칸만 보이고, 나머지는 "자세히"에 접어 둔다
+    const f=c.kind==='wheel'
+      ?cell(i,'fa','앞축 무게','t',c.fa)+cell(i,'ra','뒤축 무게','t',c.ra)
       :cell(i,'w','무게','t',c.w)+cell(i,'len',c.kind==='track'?'접지 길이':'길이','m',c.len);
-    f+=cell(i,'wid','폭','m',c.wid)+cell(i,'hgt','높이','m',c.hgt);
-    if(c.kind==='track')f+=cell(i,'ext','앞으로 나온 길이 (붐)','m',c.ext)+cell(i,'rear','뒤로 나온 길이','m',c.rear);
-    f+=cell(i,'hz','무게중심 높이 (바닥에서)','m',c.hz==null?'':c.hz,` placeholder="${f2(c.hgt/2)}"`);
+    let more=c.kind==='wheel'?cell(i,'wb','장비 축거','m',c.wb)+cell(i,'fo','앞끝에서 앞축까지','m',c.fo)+cell(i,'len','전체 길이','m',c.len):'';
+    more+=cell(i,'wid','폭','m',c.wid)+cell(i,'hgt','높이','m',c.hgt);
+    if(c.kind==='track')more+=cell(i,'ext','앞으로 나온 길이 (붐)','m',c.ext)+cell(i,'rear','뒤로 나온 길이','m',c.rear);
+    more+=cell(i,'hz','무게중심 높이 (바닥에서)','m',c.hz==null?'':c.hz,` placeholder="${f2(c.hgt/2)}"`);
     return `<div class="cargo" data-i="${i}">
     <div class="c-head"><b>${i+1}번${c.name?' '+esc(c.name):''}</b>
       <select id="cargo-kind-${i}" data-s="kind" aria-label="${i+1}번 종류">${opt('box',c.kind,'일반 화물')}${opt('track',c.kind,'장비 (무게중심 지정)')}${opt('wheel',c.kind,'장비 (축 무게로 계산)')}</select>
@@ -1352,9 +1373,13 @@ function renderCargo(){
     </div>
     <div class="c-grid">${f}</div>
     <p class="c-info" id="cargo-info-${i}"></p>
-    <p class="c-info" id="cargo-src-${i}" hidden></p>
+    <details class="c-more" data-more="${i}"${moreOpen.has(i)?' open':''}>
+      <summary>자세히: 폭, 높이, 무게중심${c.kind==='box'?'':', 돌려 싣기'}</summary>
+      <div class="c-grid">${more}</div>
+      <p class="c-info" id="cargo-src-${i}" hidden></p>
     ${c.kind==='track'?`<label class="pos" for="cargo-cg-${i}">무게중심: <output id="cargo-cgv-${i}"></output></label><input id="cargo-cg-${i}" data-f="cg" type="range" min="0.2" max="0.8" step="0.01" value="${c.cg}">`:''}
     ${c.kind!=='box'?`<label class="chk"><input type="checkbox" id="cargo-flip-${i}" data-s="flip"${c.flip?' checked':''}>앞뒤를 돌려 싣기</label>`:''}
+    </details>
     <label class="pos" for="cargo-d-${i}">앞뒤: 적재함 앞끝에서 <output id="cargo-dv-${i}" class="num"></output> m 뒤</label>
     <div class="nudge"><button type="button" data-n="d" data-s="-0.1" aria-label="${i+1}번 짐을 앞으로 10 cm">◀ 앞</button><input id="cargo-d-${i}" data-f="d" type="range" min="0" max="${maxD(c)}" step="0.05" value="${c.d}"><button type="button" data-n="d" data-s="0.1" aria-label="${i+1}번 짐을 뒤로 10 cm">뒤 ▶</button></div>
     <label class="pos" for="cargo-y-${i}">좌우: <output id="cargo-yv-${i}"></output></label>
@@ -1926,6 +1951,24 @@ $('add-cargo').addEventListener('click',()=>{
   for(let k=0;k<=Math.round(max*20);k++){if(!overlaps(st.cargo,i,k/20,0)){c.d=k/20;break;}}
   clearMsg();renderCargo();update();
 });
+// 자주 싣는 짐: 컨테이너 치수는 국제 표준 바깥 치수이고 무게는 예시. 코일과 형강은 치수와 무게 모두 예시
+const GOODS=[
+  {id:'g-c20',name:'20피트 컨테이너',w:20,len:6.06,wid:2.44,hgt:2.59},
+  {id:'g-c40',name:'40피트 컨테이너',w:25,len:12.19,wid:2.44,hgt:2.59},
+  {id:'g-c40h',name:'40피트 하이큐브 컨테이너',w:25,len:12.19,wid:2.44,hgt:2.9},
+  {id:'g-coil',name:'철판 코일 (예시)',w:20,len:1.8,wid:1.5,hgt:1.8},
+  {id:'g-beam',name:'형강 묶음 12 m (예시)',w:15,len:12,wid:1.2,hgt:0.8}
+];
+{
+  const g=document.createElement('optgroup');
+  g.label='자주 싣는 짐 (무게는 예시)';
+  for(const q of GOODS){const o=document.createElement('option');o.value=q.id;o.textContent=q.name+' ('+q.w+' t)';g.append(o);}
+  $('equip').append(g);
+}
+$('cargo-list').addEventListener('toggle',e=>{
+  const d=e.target;
+  if(d.dataset&&d.dataset.more!=null){if(d.open)moreOpen.add(+d.dataset.more);else moreOpen.delete(+d.dataset.more);}
+},true);
 for(const q of EQUIP){
   const sel=$('equip'),label=q.wheel?'타이어식 굴착기':'궤도식 굴착기';
   let g=Array.from(sel.querySelectorAll('optgroup')).find(x=>x.label===label);
@@ -1934,11 +1977,11 @@ for(const q of EQUIP){
   o.value=q.id;o.textContent=q.name+' ('+q.w+' t)';g.append(o);
 }
 $('equip').addEventListener('change',e=>{
-  const q=EQUIP.find(x=>x.id===e.target.value);
+  const q=EQUIP.find(x=>x.id===e.target.value),gd=GOODS.find(x=>x.id===e.target.value);
   e.target.value='';
-  if(!q)return;
+  if(!q&&!gd)return;
   if(st.cargo.length>=4){$('opt-msg').textContent='화물과 장비는 4개까지 넣을 수 있습니다. 하나를 지우고 다시 고르세요.';return;}
-  const c=equipCargo(q);
+  const c=q?equipCargo(q):{...box(gd.w,gd.len,gd.wid,gd.hgt,0,0),name:gd.name};
   st.cargo.push(c);
   const i=st.cargo.length-1;
   clampCargo(c);
@@ -2122,7 +2165,7 @@ $('g-pos').addEventListener('keydown',e=>{
 document.addEventListener('scroll',hideTip,{passive:true});
 
 // 앱 화면 나누기: 맨 위 블록마다 어느 탭에서 보일지 정한다. 판정 띠는 모든 탭에 보인다
-const tabOf=el=>el.id==='bar'||el.id==='empty-res'?'':el.matches('header')||['cal','garage','specs'].includes(el.id)?'car':el.querySelector('#cargo-list,#top')?'load':el.querySelector('#tb,#axle-rows')?'res':el.id==='charts'||el.querySelector('#view3d')?'fig':'more';
+const tabOf=el=>el.id==='bar'||el.id==='empty-res'?'':el.matches('header')||['cal','garage','specs'].includes(el.id)?'car':el.querySelector('#cargo-list,#top')?'load':(el.id==='cta'||el.querySelector('#tb,#axle-rows'))?'res':el.id==='charts'||el.querySelector('#view3d')?'fig':'more';
 const blocks=Array.from(document.querySelectorAll('main > *')).filter(el=>el.tagName!=='STYLE');
 blocks.forEach(el=>{el.dataset.t=tabOf(el);});
 let curTab='car';
@@ -2187,7 +2230,19 @@ document.addEventListener('keydown',e=>{
   if(e.key==='Escape')closePick();
   else if((e.key==='Enter'||e.key===' ')&&e.target.tagName==='SELECT'&&!pickEl){e.preventDefault();openPick(e.target);}
 });
-const APP_VER='버전 10 (2026-12-05)';
+// 결과를 글로 정리해 카톡이나 문자로 보낸다. 보내기가 안 되는 화면에서는 복사한다
+const SHOP={name:'트럭퀸 (주)골든트럭',tel:'010-2275-8949',url:'https://joune123.github.io/axle-calc/'};
+$('share').addEventListener('click',async()=>{
+  if(!last)return;
+  const opt=$('preset').selectedOptions[0],msg=$('share-msg');
+  const text=['[축하중 계산 결과]','차량: '+(opt?opt.textContent:''),'짐: '+st.cargo.map(c=>`${c.name||'화물'} ${f1(wOf(c))} t`).join(', '),$('verd').textContent,
+    ...checkItems(last).slice(0,3).map(it=>`${it.name}${it.sub?' ('+it.sub+')':''}: ${it.val} / ${it.lim}`),'','계산기: '+SHOP.url,'상담: '+SHOP.name+' '+SHOP.tel].join('\n');
+  try{if(navigator.share){await navigator.share({title:'축하중 계산 결과',text});msg.textContent='';return;}}
+  catch(e){if(e&&e.name==='AbortError')return;}
+  try{await navigator.clipboard.writeText(text);msg.textContent='결과를 복사했습니다. 카톡이나 문자에 붙여 넣으세요.';}
+  catch(e){msg.textContent='이 화면에서는 보내기와 복사가 막혀 있습니다. 설치한 앱이나 크롬에서 열어 주세요.';}
+});
+const APP_VER='버전 11 (2026-12-05)';
 (function(){
   const d=document.createElement('div');
   d.style.cssText='display:none;background-color:canvas;color-scheme:light';document.body.append(d);
